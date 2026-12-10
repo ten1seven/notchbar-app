@@ -39,6 +39,8 @@ such as `nordic.json`.
 - **`bundleId` matches an item that is visible in the bar:** nothing is shown; the bar already has it.
 - **No `bundleId`, or no menu bar item for it:** the data gets its own row, which isn't clickable.
   This is how a script can stand in for a menu bar app.
+- **`bundleId` of an app that isn't running:** nothing is shown. The file was left behind, so an
+  event-driven app that sets no `ttl` is still safe after a crash.
 
 ## Rules for publishers
 

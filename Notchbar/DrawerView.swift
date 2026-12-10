@@ -40,9 +40,11 @@ final class DrawerModel: ObservableObject {
             return DrawerRow(id: "item-\(item.pid)", name: item.appName, icon: item.icon,
                              text: p?.text ?? item.label, detail: p?.detail, item: item)
         }
-        // A publisher whose item is already visible in the bar has nothing to add here.
+        // A publisher whose item is already visible in the bar has nothing to add here. One whose app
+        // isn't running left its file behind (a crash, or no ttl), so its data is no longer current.
         standalone += byBundle.values
             .filter { !snapshot.visibleBundleIds.contains($0.bundleId ?? "") }
+            .filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleId ?? "").isEmpty }
             .sorted { $0.name < $1.name }
         rows += standalone.map { p in
             let app = p.bundleId.flatMap(AppInfo.lookup)
