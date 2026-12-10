@@ -21,6 +21,8 @@ struct LayoutSnapshot {
     var hidden: [BarItem] = []
     /// The system's own "Show Hidden Menu Bar Items" button on the notch display, if present.
     var overflowIndicator: AXUIElement?
+    /// True while the system has the hidden items expanded into the space left of the notch.
+    var overflowExpanded = false
     /// Apps whose item is visibly placed on the notch display; their published data isn't needed in the panel.
     var visibleBundleIds: Set<String> = []
     var problem: String?
@@ -52,6 +54,8 @@ enum MenuBarLayout {
     private static var known: [pid_t: Known] = [:]
     /// A readout older than this is dropped instead of being shown as if it were live.
     private static let labelLifetime: TimeInterval = 120
+    /// UserDefaults key for the last complete inventory, as [bundle identifier: bar position].
+    private static let savedInventoryKey = "savedInventory"
 
     static func read(notchScreen: CGRect, notchRightX: CGFloat) -> LayoutSnapshot {
         guard AXIsProcessTrusted() else { return LayoutSnapshot(trusted: false) }
@@ -81,9 +85,11 @@ enum MenuBarLayout {
             if isNotch { foundNotchWindow = true } else { foundOtherWindow = true }
             for child in AX.children(window) {
                 let role = AX.role(child)
-                if isNotch, role == "AXButton",
-                   AX.string(child, kAXIdentifierAttribute) == "menu-bar-overflow-indicator" {
+                // The same button reads "…-indicator" when collapsed and "…-indicator-expanded" when open.
+                let identifier = role == "AXButton" ? AX.string(child, kAXIdentifierAttribute) : ""
+                if isNotch, identifier.hasPrefix("menu-bar-overflow-indicator") {
                     snap.overflowIndicator = child
+                    snap.overflowExpanded = identifier.hasSuffix("-expanded")
                 } else if role == "AXGroup", let f = AX.frame(child),
                           let app = AX.firstDescendant(of: child, role: "AXApplication", depth: 2),
                           let pid = owner(of: app, agentPid: agentPid, apps: apps), pid != me {
@@ -129,6 +135,20 @@ enum MenuBarLayout {
             known[pid] = Known(name: app.localizedName ?? "Unknown", icon: app.icon)
         }
         for (pid, f) in clickFrames { known[pid]?.order = f.minX }
+        if foundOtherWindow {
+            // Complete inventory: save it for a later launch on the laptop alone.
+            let saved = known.reduce(into: [String: Double]()) { out, entry in
+                if let id = running[entry.key]?.bundleIdentifier { out[id] = Double(entry.value.order) }
+            }
+            UserDefaults.standard.set(saved, forKey: savedInventoryKey)
+        } else if let saved = UserDefaults.standard.dictionary(forKey: savedInventoryKey) as? [String: Double] {
+            // Laptop alone: hidden items can't be enumerated, so fall back to what was last seen.
+            for app in apps where known[app.processIdentifier] == nil && app.processIdentifier != me {
+                guard let id = app.bundleIdentifier, let order = saved[id] else { continue }
+                known[app.processIdentifier] = Known(name: app.localizedName ?? "Unknown", icon: app.icon,
+                                                    order: CGFloat(order))
+            }
+        }
         // With a second display the inventory is complete, so anything unseen has really gone.
         known = known.filter { running[$0.key] != nil && (!foundOtherWindow || seen.contains($0.key)) }
 
