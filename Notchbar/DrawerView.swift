@@ -9,7 +9,10 @@ struct DrawerRow: Identifiable {
     let detail: String?
     /// The menu bar item to open on click. Nil for data published by something with no item.
     let item: BarItem?
+    /// A URL the publisher asked to be opened on click; preferred over clicking the item.
+    let action: URL?
 
+    var isClickable: Bool { item != nil || action != nil }
     var height: CGFloat { detail == nil ? 30 : 44 }
 }
 
@@ -24,7 +27,7 @@ final class DrawerModel: ObservableObject {
     @Published var published: [PublishedItem] = []
     @Published var notchSize = CGSize(width: 185, height: 32)
 
-    var onOpen: (BarItem) -> Void = { _ in }
+    var onActivate: (DrawerRow) -> Void = { _ in }
 
     /// Hidden items in bar order, with published data replacing the Accessibility readout where an
     /// app provides it, followed by published items that have no hidden menu bar item behind them.
@@ -38,7 +41,7 @@ final class DrawerModel: ObservableObject {
         var rows = snapshot.hidden.map { item in
             let p = item.bundleId.flatMap { byBundle.removeValue(forKey: $0) }
             return DrawerRow(id: "item-\(item.pid)", name: item.appName, icon: item.icon,
-                             text: p?.text ?? item.label, detail: p?.detail, item: item)
+                             text: p?.text ?? item.label, detail: p?.detail, item: item, action: p?.action)
         }
         // A publisher whose item is already visible in the bar has nothing to add here. One whose app
         // isn't running left its file behind (a crash, or no ttl), so its data is no longer current.
@@ -49,7 +52,7 @@ final class DrawerModel: ObservableObject {
         rows += standalone.map { p in
             let app = p.bundleId.flatMap(AppInfo.lookup)
             return DrawerRow(id: "published-\(p.name)", name: p.title ?? app?.name ?? p.name,
-                             icon: app?.icon, text: p.text, detail: p.detail, item: nil)
+                             icon: app?.icon, text: p.text, detail: p.detail, item: nil, action: p.action)
         }
         return rows
     }
@@ -115,7 +118,7 @@ struct DrawerView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(rows) { row in
-                            RowView(row: row) { if let item = row.item { model.onOpen(item) } }
+                            RowView(row: row) { model.onActivate(row) }
                         }
                     }
                 }
@@ -157,7 +160,7 @@ private struct RowView: View {
     @State private var hovering = false
 
     var body: some View {
-        if row.item == nil {
+        if !row.isClickable {
             label
         } else {
             Button(action: action) {

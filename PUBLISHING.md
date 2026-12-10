@@ -29,6 +29,7 @@ such as `nordic.json`.
 | `detail` | no | A second, dimmer line under the name. One line; it is truncated if long. |
 | `bundleId` | no | The publishing app's bundle identifier. Ties the data to that app's menu bar item. |
 | `title` | no | Row name, for publishers with no app behind them. Defaults to the app's name, then the file name. |
+| `action` | no | A URL opened when the row is clicked, such as `myapp://open`. See below. |
 | `ttl` | no | Seconds after the file's last modification at which the data is ignored. |
 
 ## How it is shown
@@ -37,10 +38,20 @@ such as `nordic.json`.
   would otherwise read through Accessibility, and `detail` is added. Clicking the row still opens
   the item.
 - **`bundleId` matches an item that is visible in the bar:** nothing is shown; the bar already has it.
-- **No `bundleId`, or no menu bar item for it:** the data gets its own row, which isn't clickable.
-  This is how a script can stand in for a menu bar app.
+- **No `bundleId`, or no menu bar item for it:** the data gets its own row, which is clickable
+  only if it has an `action`. This is how a script can stand in for a menu bar app.
 - **`bundleId` of an app that isn't running:** nothing is shown. The file was left behind, so an
   event-driven app that sets no `ttl` is still safe after a crash.
+
+## Click actions
+
+Without `action`, clicking a row makes Notchbar click the app's menu bar item for you. That depends
+on macOS drawing the item somewhere, and on the laptop's own display the lowest-priority items are
+never drawn, so they can't be opened that way.
+
+With `action`, clicking the row opens that URL instead. Register a URL scheme in your app and show
+your window or panel when it arrives. This works in every display arrangement, moves no cursor, and
+makes a row clickable even when there is no menu bar item behind it. `file:` URLs are ignored.
 
 ## Rules for publishers
 

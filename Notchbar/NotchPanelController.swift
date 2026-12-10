@@ -29,11 +29,15 @@ final class NotchPanelController {
     private var notchRightX: CGFloat = 0
 
     init() {
-        model.onOpen = { [weak self] item in
+        model.onActivate = { [weak self] row in
             guard let self else { return }
             let snapshot = self.model.snapshot
             self.collapse()
-            ItemOpener.open(item, snapshot: snapshot, notchScreen: self.notchScreenCG)
+            if let url = row.action {
+                NSWorkspace.shared.open(url)
+            } else if let item = row.item {
+                ItemOpener.open(item, snapshot: snapshot, notchScreen: self.notchScreenCG)
+            }
         }
         published.onChange = { [weak self] items in self?.model.published = items }
         model.published = published.load()
@@ -124,7 +128,7 @@ final class NotchPanelController {
                 guard let self else { return }
                 self.model.snapshot = snapshot
                 self.refreshing = false
-                DebugLog.record(self.model.rows.map { "\($0.id) | \($0.name) | \($0.text) | \($0.detail ?? "-") | clickable=\($0.item != nil)" },
+                DebugLog.record(self.model.rows.map { "\($0.id) | \($0.name) | \($0.text) | \($0.detail ?? "-") | click=\($0.action?.absoluteString ?? ($0.item != nil ? "item" : "none"))" },
                                 channel: "rows")
             }
         }

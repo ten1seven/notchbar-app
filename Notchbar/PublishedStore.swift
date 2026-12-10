@@ -9,6 +9,8 @@ struct PublishedItem {
     let title: String?
     let text: String
     let detail: String?
+    /// Opened when the row is clicked, instead of clicking the app's menu bar item.
+    let action: URL?
     /// After this the item is ignored, so a publisher that died doesn't leave stale data on show.
     let expires: Date?
 }
@@ -28,7 +30,16 @@ final class PublishedStore {
         let title: String?
         let text: String
         let detail: String?
+        let action: String?
         let ttl: Double?
+    }
+
+    /// A publisher's own URL, e.g. `nordicconditions://open`. File URLs are refused: a status file
+    /// has no business making a click open or run something on disk.
+    private static func actionURL(_ string: String?) -> URL? {
+        guard let string, let url = URL(string: string), let scheme = url.scheme?.lowercased(),
+              scheme != "file" else { return nil }
+        return url
     }
 
     init() {
@@ -74,7 +85,8 @@ final class PublishedStore {
                 let modified = values?.contentModificationDate ?? Date()
                 items.append(PublishedItem(name: url.deletingPathExtension().lastPathComponent,
                                            bundleId: file.bundleId, title: file.title, text: file.text,
-                                           detail: file.detail, expires: file.ttl.map { modified.addingTimeInterval($0) }))
+                                           detail: file.detail, action: Self.actionURL(file.action),
+                                           expires: file.ttl.map { modified.addingTimeInterval($0) }))
             } catch {
                 problems.append("\(url.lastPathComponent): \(error.localizedDescription)")
             }
