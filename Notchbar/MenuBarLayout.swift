@@ -1,0 +1,164 @@
+import AppKit
+import ApplicationServices
+
+/// One app's menu bar item that is hidden on the notch display.
+struct BarItem: Identifiable {
+    var id: pid_t { pid }
+    let appName: String
+    let pid: pid_t
+    let bundleId: String?
+    /// The item's accessibility title, which for text items is the live readout ("82%").
+    /// Empty when it can't currently be read (see `MenuBarLayout`).
+    let label: String
+    let icon: NSImage?
+    /// Where the item is drawn on a display other than the notch display, if anywhere.
+    let frame: CGRect?
+}
+
+struct LayoutSnapshot {
+    var trusted = true
+    /// Items not visibly placed on the notch display, in bar order (left to right = least to most important).
+    var hidden: [BarItem] = []
+    /// The system's own "Show Hidden Menu Bar Items" button on the notch display, if present.
+    var overflowIndicator: AXUIElement?
+    /// Apps whose item is visibly placed on the notch display; their published data isn't needed in the panel.
+    var visibleBundleIds: Set<String> = []
+    var problem: String?
+}
+
+/// Reads the menu bar layout through Accessibility.
+///
+/// macOS 27 findings this relies on (see Spike/spike.swift and ~/Library/Logs/Notchbar/layout.log):
+/// - Items have no windows of their own. `MenuBarAgent` owns one AXWindow per display, and each
+///   placed item is an AXGroup whose frame is in that display's coordinates.
+/// - The *active* display's window holds anonymous AXButtons. Every *other* display's window holds
+///   an AXApplication per item, which identifies the owning app.
+/// - An app's own `AXExtrasMenuBar` describes the active display only, and omits items that aren't
+///   drawn there. So when the notch display is active, hidden items can't be enumerated from their
+///   apps and their titles can't be read; the other display's window is the only inventory.
+/// - Items that don't fit are absent, or stacked behind the overflow indicator (to its left).
+///
+/// Because no single source is complete in both states, we merge them and remember what we've seen.
+enum MenuBarLayout {
+    private struct Known {
+        var name: String
+        var icon: NSImage?
+        var label = ""
+        var labelAt = Date.distantPast
+        var order: CGFloat = 0
+    }
+
+    /// Only touched from `read`, which the controller never runs concurrently.
+    private static var known: [pid_t: Known] = [:]
+    /// A readout older than this is dropped instead of being shown as if it were live.
+    private static let labelLifetime: TimeInterval = 120
+
+    static func read(notchScreen: CGRect, notchRightX: CGFloat) -> LayoutSnapshot {
+        guard AXIsProcessTrusted() else { return LayoutSnapshot(trusted: false) }
+        var snap = LayoutSnapshot()
+        let apps = NSWorkspace.shared.runningApplications
+        let me = ProcessInfo.processInfo.processIdentifier
+
+        guard let agent = apps.first(where: {
+            $0.localizedName == "MenuBarAgent" || ($0.bundleIdentifier ?? "").hasSuffix("MenuBarAgent")
+        }) else {
+            snap.problem = "MenuBarAgent not found"
+            return snap
+        }
+        let agentPid = agent.processIdentifier
+        let agentEl = AXUIElementCreateApplication(agentPid)
+        AXUIElementSetMessagingTimeout(agentEl, 1)
+
+        var seen = Set<pid_t>()
+        var clickFrames: [pid_t: CGRect] = [:]
+        var notchGroups: [(pid: pid_t, frame: CGRect)] = []
+        var foundNotchWindow = false, foundOtherWindow = false
+
+        // Pass 1: MenuBarAgent's per-display windows. Named groups only exist on inactive displays.
+        for window in AX.children(agentEl) where AX.role(window) == "AXWindow" {
+            guard let wf = AX.frame(window) else { continue }
+            let isNotch = notchScreen.contains(CGPoint(x: wf.midX, y: wf.minY + 1))
+            if isNotch { foundNotchWindow = true } else { foundOtherWindow = true }
+            for child in AX.children(window) {
+                let role = AX.role(child)
+                if isNotch, role == "AXButton",
+                   AX.string(child, kAXIdentifierAttribute) == "menu-bar-overflow-indicator" {
+                    snap.overflowIndicator = child
+                } else if role == "AXGroup", let f = AX.frame(child),
+                          let app = AX.firstDescendant(of: child, role: "AXApplication", depth: 2),
+                          let pid = owner(of: app, agentPid: agentPid, apps: apps), pid != me {
+                    seen.insert(pid)
+                    if isNotch { notchGroups.append((pid, f)) } else { clickFrames[pid] = f }
+                }
+            }
+        }
+        guard foundNotchWindow else {
+            snap.problem = "No menu bar found for the notch display"
+            return snap
+        }
+        let cutoff = snap.overflowIndicator.flatMap(AX.frame)?.maxX ?? notchRightX
+        var visible = Set(notchGroups.filter { $0.frame.minX >= cutoff - 1 }.map(\.pid))
+
+        // Pass 2: each app's own items. Frames here are on the active display, and titles are live.
+        let now = Date()
+        for app in apps where app.processIdentifier != agentPid && app.processIdentifier != me {
+            let pid = app.processIdentifier
+            let el = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(el, 0.5)
+            guard let bar = AX.attr(el, "AXExtrasMenuBar") else { continue }
+            for item in AX.children(bar as! AXUIElement) {
+                seen.insert(pid)
+                let title = AX.string(item, kAXTitleAttribute)
+                var entry = known[pid] ?? Known(name: app.localizedName ?? "Unknown", icon: app.icon)
+                entry.label = title.isEmpty ? AX.string(item, kAXDescriptionAttribute) : title
+                entry.labelAt = now
+                known[pid] = entry
+                guard let f = AX.frame(item) else { continue }
+                if notchScreen.contains(CGPoint(x: f.midX, y: f.midY)) {
+                    if f.minX >= cutoff - 1 { visible.insert(pid) }
+                } else {
+                    clickFrames[pid] = f
+                }
+            }
+        }
+
+        // Merge into the remembered inventory.
+        let running = Dictionary(apps.map { ($0.processIdentifier, $0) }, uniquingKeysWith: { a, _ in a })
+        for pid in seen where known[pid] == nil {
+            guard let app = running[pid] else { continue }
+            known[pid] = Known(name: app.localizedName ?? "Unknown", icon: app.icon)
+        }
+        for (pid, f) in clickFrames { known[pid]?.order = f.minX }
+        // With a second display the inventory is complete, so anything unseen has really gone.
+        known = known.filter { running[$0.key] != nil && (!foundOtherWindow || seen.contains($0.key)) }
+
+        snap.visibleBundleIds = Set(visible.compactMap { running[$0]?.bundleIdentifier })
+        snap.hidden = known
+            .filter { !visible.contains($0.key) }
+            .sorted { $0.value.order < $1.value.order }
+            .map { pid, k in
+                BarItem(appName: k.name, pid: pid, bundleId: running[pid]?.bundleIdentifier,
+                        label: now.timeIntervalSince(k.labelAt) < labelLifetime ? k.label : "",
+                        icon: k.icon, frame: clickFrames[pid])
+            }
+
+        var log = ["notchScreen=\(notchScreen) notchRightX=\(Int(notchRightX)) cutoff=\(Int(cutoff))",
+                   "visible=\(visible.compactMap { running[$0]?.localizedName }.sorted())",
+                   "hidden=\(snap.hidden.map { "\($0.appName) [\($0.label)] click=\($0.frame.map { "\(Int($0.midX))" } ?? "none")" })",
+                   "-- agent tree"]
+        DebugLog.describe(agentEl, depth: 0, max: 5, into: &log)
+        DebugLog.record(log)
+        return snap
+    }
+
+    /// The pid of the app an AXApplication element inside MenuBarAgent stands for.
+    /// Falls back to matching names, which differ in spacing ("VercelStatus" vs "Vercel Status").
+    private static func owner(of app: AXUIElement, agentPid: pid_t, apps: [NSRunningApplication]) -> pid_t? {
+        var pid: pid_t = 0
+        if AXUIElementGetPid(app, &pid) == .success, pid != 0, pid != agentPid { return pid }
+        func squash(_ s: String) -> String { s.lowercased().filter { !$0.isWhitespace } }
+        let title = squash(AX.string(app, kAXTitleAttribute))
+        guard !title.isEmpty else { return nil }
+        return apps.first { squash($0.localizedName ?? "") == title }?.processIdentifier
+    }
+}

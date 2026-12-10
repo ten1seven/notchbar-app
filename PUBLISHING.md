@@ -1,0 +1,93 @@
+# Publishing data to Notchbar
+
+An app or script can put live data in the notch panel by writing one small JSON file. Notchbar
+watches the folder and picks up changes within about a third of a second.
+
+## Where
+
+```
+~/Library/Application Support/Notchbar/items/<name>.json
+```
+
+Use one file per publisher. The file name is the publisher's identity, so pick something stable
+such as `nordic.json`.
+
+## Format
+
+```json
+{
+  "bundleId": "com.jeremyfields.NordicConditions",
+  "text": "SMR 97% · 0.1″ · 31°",
+  "detail": "12 km groomed, 3 trails open",
+  "ttl": 900
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `text` | yes | The short readout, shown on the right of the row. |
+| `detail` | no | A second, dimmer line under the name. One line; it is truncated if long. |
+| `bundleId` | no | The publishing app's bundle identifier. Ties the data to that app's menu bar item. |
+| `title` | no | Row name, for publishers with no app behind them. Defaults to the app's name, then the file name. |
+| `ttl` | no | Seconds after the file's last modification at which the data is ignored. |
+
+## How it is shown
+
+- **`bundleId` matches a hidden menu bar item:** the published `text` replaces the readout Notchbar
+  would otherwise read through Accessibility, and `detail` is added. Clicking the row still opens
+  the item.
+- **`bundleId` matches an item that is visible in the bar:** nothing is shown; the bar already has it.
+- **No `bundleId`, or no menu bar item for it:** the data gets its own row, which isn't clickable.
+  This is how a script can stand in for a menu bar app.
+
+## Rules for publishers
+
+- **Never create the folder.** Notchbar creates it on launch. If it doesn't exist, Notchbar isn't
+  installed, so do nothing: no folder, no file. This keeps a publishing app from leaving anything
+  behind on a machine without Notchbar. Check each time you publish, so that if Notchbar is
+  installed later you start publishing without a restart.
+- Write atomically (write a temp file, then rename), so Notchbar never reads half a file.
+- Set `ttl` to a few times your update interval. If your app quits or hangs, the row falls back to
+  the Accessibility readout instead of showing old data as current.
+- Keep the file under 64 KB. Larger files are ignored.
+- Delete the file when your app quits, if you can.
+
+## Examples
+
+Swift, from an app:
+
+```swift
+struct NotchbarItem: Encodable {
+    var bundleId = Bundle.main.bundleIdentifier
+    var text: String
+    var detail: String?
+    var ttl: Double?
+}
+
+/// Does nothing unless Notchbar has created its folder, i.e. unless Notchbar is installed.
+func publishToNotchbar(_ item: NotchbarItem, name: String) throws {
+    let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Notchbar/items", isDirectory: true)
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDirectory), isDirectory.boolValue else { return }
+    try JSONEncoder().encode(item).write(to: dir.appendingPathComponent("\(name).json"), options: .atomic)
+}
+```
+
+A sandboxed app can't write to that folder without an entitlement; this assumes the publisher is
+not sandboxed. A sandboxed publisher would need a different transport, such as a distributed
+notification, which Notchbar does not support yet.
+
+Shell, from a script:
+
+```bash
+dir="$HOME/Library/Application Support/Notchbar/items"
+[ -d "$dir" ] || exit 0   # Notchbar isn't installed; leave nothing behind
+printf '{"title":"Uptime","text":"%s","ttl":120}' "$(uptime | awk '{print $3}')" > "$dir/uptime.json.tmp"
+mv "$dir/uptime.json.tmp" "$dir/uptime.json"
+```
+
+## Not in the format yet
+
+A priority hint, so an item can ask to be promoted when it matters. It is left out until Notchbar
+has behaviour to attach to it.

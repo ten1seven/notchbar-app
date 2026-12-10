@@ -1,0 +1,4 @@
+build/
+*.xcodeproj
+Notchbar/Info.plist
+.DS_Store

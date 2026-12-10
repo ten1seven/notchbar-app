@@ -1,0 +1,24 @@
+name: Notchbar
+options:
+  deploymentTarget:
+    macOS: "15.0"
+targets:
+  Notchbar:
+    type: application
+    platform: macOS
+    sources: [Notchbar]
+    info:
+      path: Notchbar/Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleDisplayName: Notchbar
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jeremyfields.Notchbar
+        SWIFT_VERSION: "5"
+        # Signed with a stable identity so the Accessibility grant survives rebuilds.
+        DEVELOPMENT_TEAM: 7G49Y875S8
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Apple Development"
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO
