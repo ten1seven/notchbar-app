@@ -102,7 +102,7 @@ final class DrawerModel: ObservableObject {
     static let openWidth: CGFloat = 720
     static let columns = 4
     static let gap: CGFloat = 8
-    static let cardHeight: CGFloat = 124
+    static let cardHeight: CGFloat = 100
 
     @Published var mode = PanelMode.collapsed
     @Published var snapshot = LayoutSnapshot()
@@ -932,7 +932,7 @@ private struct Card: View {
     @State private var hovering = false
 
     private var standard: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 RowIcon(row: row, size: 14)
                 Text(row.name).font(.system(size: 11, weight: .medium)).foregroundStyle(secondary).lineLimit(1)
@@ -941,13 +941,13 @@ private struct Card: View {
                     CardButton(button: button, model: model)
                 }
             }
-            .frame(height: 22)
+            .frame(height: 18)
             Readout(row: row)
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: 20, weight: .bold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .frame(height: 27)
+                .frame(height: 24)
             if row.progress(at: .now) != nil {
                 TimelineView(.periodic(from: .now, by: row.clock == nil ? 3600 : 1)) { context in
                     Capsule().fill(.white.opacity(0.18)).frame(height: 4).overlay(alignment: .leading) {
@@ -959,7 +959,7 @@ private struct Card: View {
                 }
             }
             if let detail = row.detail {
-                Text(detail).font(.system(size: 11)).foregroundStyle(secondary).lineLimit(wide ? 1 : 2)
+                Text(detail).font(.system(size: 11)).foregroundStyle(secondary).lineLimit(1)
             }
         }
     }
@@ -1049,7 +1049,7 @@ private struct MediaCard: View {
                     }
                 }
             }
-            .frame(width: 76, height: 76)
+            .frame(width: 64, height: 64)
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
             .accessibilityHidden(true)
@@ -1089,7 +1089,7 @@ private let calendarRed = Color(nsColor: .systemRed)
 private struct Agenda: View {
     let events: [CalendarEvent]
     let model: DrawerModel
-    private static let shown = 3
+    private static let shown = 2
 
     var body: some View {
         let now = Date.now
@@ -1100,7 +1100,7 @@ private struct Agenda: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(calendarRed)
                 Text(now, format: .dateTime.day())
-                    .font(.system(size: 34, weight: .light))
+                    .font(.system(size: 30, weight: .light))
                     .padding(.top, -3)
                 Spacer(minLength: 0)
                 if events.count > Self.shown {
@@ -1158,7 +1158,7 @@ private struct Agenda: View {
 private struct Checklist: View {
     let entries: [ReminderEntry]
     let model: DrawerModel
-    private static let shown = 3
+    private static let shown = 2
     private static let blue = Color(red: 0.04, green: 0.52, blue: 1.0)
 
     var body: some View {
@@ -1170,7 +1170,7 @@ private struct Checklist: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Self.blue)
                 Text("\(entries.count)")
-                    .font(.system(size: 34, weight: .light))
+                    .font(.system(size: 30, weight: .light))
                     .padding(.top, -3)
                 Spacer(minLength: 0)
                 if entries.count > Self.shown {
