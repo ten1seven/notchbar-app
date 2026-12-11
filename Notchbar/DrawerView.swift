@@ -293,20 +293,20 @@ private struct RestingItem: View {
     /// The glyph alone, for a menu bar with little room.
     let compact: Bool
     let height: CGFloat
+    /// Draws the sound bars in place of the glyph and readout.
+    var barsOnly = false
 
     /// Glyph plus the padding below.
     static let compactWidth: CGFloat = 14 + 4 + 11
 
-    /// Music that is playing gets a few moving bars beside its cover, where there is room.
-    private var showsBars: Bool { !compact && row.media?.playing == true }
-
     var body: some View {
         HStack(spacing: 5) {
-            // The bars sit on the side away from the notch.
-            if showsBars, onLeft { SoundBars(color: row.tint ?? .white) }
-            RowIcon(row: row, size: 14)
-            if showsBars, !onLeft { SoundBars(color: row.tint ?? .white) }
-            if !compact, !row.restingReadout(at: .now).isEmpty {
+            if barsOnly {
+                SoundBars(color: .white)
+            } else {
+                RowIcon(row: row, size: 14)
+            }
+            if !barsOnly, !compact, !row.restingReadout(at: .now).isEmpty {
                 TimelineView(.periodic(from: .now, by: row.restingTicks ? 1 : 3600)) { context in
                     Text(row.restingReadout(at: context.date))
                 }
@@ -439,6 +439,8 @@ struct DrawerView: View {
         var row: DrawerRow
         var width: CGFloat
         var compact: Bool
+        /// Not the item itself but the sound bars that go with it, across the notch from its cover.
+        var bars = false
     }
 
     /// The items to show beside the notch right now, by side, nearest the notch first: only while
@@ -467,7 +469,7 @@ struct DrawerView: View {
                         // glyph, needs a little to spare, so an item at the edge of fitting doesn't
                         // hop back and forth as the menu bar's items change width by a point or two.
                         let here = (onLeft ? model.restingLeft : model.restingRight) > 0
-                            && lastPlaced[onLeft]?.contains { $0.row.name == row.name && $0.compact == compact } == true
+                            && lastPlaced[onLeft]?.contains { $0.row.name == row.name && $0.compact == compact && !$0.bars } == true
                         let taken = placed[onLeft]!.reduce(0) { $0 + $1.width }
                         if taken + width + DrawerModel.restingMargin + (here ? 0 : DrawerModel.restingSlack) <= free[onLeft]! {
                             placed[onLeft]!.append(Placed(row: row, width: width, compact: compact))
@@ -475,6 +477,15 @@ struct DrawerView: View {
                         }
                     }
                 }
+            }
+        }
+        // Music that is playing fills the far side of the notch with its sound bars, but only when
+        // nothing else wants that side: they are the first thing to give way.
+        for onLeft in [false, true] where placed[onLeft]!.count == 1 && placed[!onLeft]!.isEmpty {
+            let item = placed[onLeft]![0]
+            if item.row.media?.playing == true,
+               RestingItem.compactWidth + DrawerModel.restingMargin <= free[!onLeft]! {
+                placed[!onLeft]!.append(Placed(row: item.row, width: RestingItem.compactWidth, compact: true, bars: true))
             }
         }
         return placed
@@ -508,7 +519,8 @@ struct DrawerView: View {
                     if let item = shown ?? Self.slot(lastPlaced[onLeft], index) {
                         // The second item on a side sits outside the first.
                         let inside = index == 0 ? 0 : (Self.slot(resting[onLeft], 0) ?? Self.slot(lastPlaced[onLeft], 0))?.width ?? 0
-                        RestingItem(row: item.row, onLeft: onLeft, compact: item.compact, height: model.notchSize.height)
+                        RestingItem(row: item.row, onLeft: onLeft, compact: item.compact, height: model.notchSize.height,
+                                    barsOnly: item.bars)
                             .opacity(shown == nil ? 0 : 1)
                             // In only after the notch has settled at its new width; out before it moves.
                             .animation(shown == nil ? .easeOut(duration: 0.1) : .easeOut(duration: 0.18).delay(0.36),
@@ -541,7 +553,7 @@ struct DrawerView: View {
         .foregroundStyle(.white)
         .onAppear { shownMode = model.mode }
         .onChange(of: [true, false].map { side in
-            (resting[side] ?? []).map { "\($0.row.name) \(Int($0.width))" }.joined(separator: " + ").ifEmpty("- 0")
+            (resting[side] ?? []).map { "\($0.row.name)\($0.bars ? " bars" : "") \(Int($0.width))" }.joined(separator: " + ").ifEmpty("- 0")
         }, initial: true) { _, sides in
             model.restingLeft = earLeft
             model.restingRight = earRight
