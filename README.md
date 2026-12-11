@@ -80,3 +80,7 @@ Spike/                        The first experiments, and a script that restores 
 design/                       Renders of each state
 docs/                         The website
 ```
+
+## License
+
+[MIT](LICENSE).
