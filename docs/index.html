@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notchbar: the menu bar items your MacBook's notch hides, back in reach</title>
+<meta name="description" content="Notchbar turns the MacBook notch into a home for the menu bar items macOS hides behind it. Hover the notch to see them, with live readouts, buttons and alerts from apps that publish to it.">
+<meta property="og:title" content="Notchbar">
+<meta property="og:description" content="The menu bar items your notch hides, back in reach. Hover the notch to see them, live.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ten1seven.github.io/notchbar/">
+<meta property="og:image" content="https://ten1seven.github.io/notchbar/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Notchbar: a MacBook notch opened into a row of live menu bar readouts.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ten1seven.github.io/notchbar/img/og.png">
+<meta name="theme-color" content="#07070b">
+<link rel="icon" href="img/icon.png">
+<style>
+  :root {
+    --bg: #07070b;
+    --ink: #f4f5fb;
+    --muted: #a5a9ba;
+    --faint: #6c7082;
+    --line: rgba(255,255,255,.08);
+    --card: rgba(255,255,255,.04);
+    --violet: #7b6cf0;
+    --violet-hi: #b3a9ff;
+    --orange: #ff9f0a;
+    --green: #32d74b;
+    --cyan: #64d2ff;
+    --red: #ff453a;
+    --surface: #1c1c1e;
+    --round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; }
+  img { display: block; max-width: 100%; height: auto; }
+  button { font: inherit; color: inherit; }
+
+  .glow {
+    position: absolute; inset: 0 0 auto 0; height: 1400px; z-index: -1; overflow: hidden;
+    background:
+      radial-gradient(1000px 560px at 50% -8%, rgba(123,108,240,.34), transparent 62%),
+      radial-gradient(700px 420px at 6% 22%, rgba(100,210,255,.06), transparent 60%),
+      linear-gradient(#0e0e17, var(--bg) 80%);
+  }
+
+  nav { max-width: 1180px; margin: 0 auto; padding: 22px 28px; display: flex; align-items: center; gap: 12px; }
+  nav .brand { display: flex; align-items: center; gap: 10px; font: 600 17px var(--round); text-decoration: none; }
+  nav .brand img { width: 30px; height: 30px; }
+  nav .spacer { flex: 1; }
+  nav a.link { color: var(--muted); text-decoration: none; font-size: 15px; padding: 6px 10px; }
+  nav a.link:hover { color: var(--ink); }
+
+  .hero { max-width: 900px; margin: 0 auto; padding: 48px 28px 0; text-align: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font: 600 13px var(--round); letter-spacing: .08em; text-transform: uppercase; color: var(--violet-hi);
+    background: rgba(123,108,240,.1); border: 1px solid rgba(123,108,240,.3); padding: 6px 12px; border-radius: 999px;
+  }
+  .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--violet-hi); box-shadow: 0 0 12px var(--violet); }
+  h1 { font: 800 clamp(44px, 6.4vw, 84px)/.98 var(--round); letter-spacing: -.035em; margin: 22px 0; }
+  h1 .grad { background: linear-gradient(100deg, #fff 5%, var(--violet-hi) 50%, var(--violet) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { font-size: 20px; color: var(--muted); max-width: 640px; margin: 0 auto 34px; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  .cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 18px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; font: 650 17px var(--round); text-decoration: none; color: #fff;
+    background: linear-gradient(180deg, #9a8df8, var(--violet)); padding: 15px 26px; border-radius: 14px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 10px 30px -8px rgba(123,108,240,.8);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 16px 40px -8px rgba(123,108,240,.95); }
+  .btn svg { width: 18px; height: 18px; }
+  .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+  .meta { color: var(--faint); font-size: 14px; margin-top: 16px; }
+  .meta b { color: var(--muted); font-weight: 500; }
+
+  /* ---------- the interactive notch ---------- */
+  .stage-wrap { max-width: 1180px; margin: 56px auto 0; padding: 0 28px; }
+  .screen {
+    position: relative; height: 520px; border-radius: 22px 22px 0 0; overflow: hidden; transition: height .36s ease;
+    border: 1px solid rgba(255,255,255,.14); border-bottom: none;
+    background:
+      radial-gradient(900px 500px at 20% 110%, rgba(100,210,255,.28), transparent 60%),
+      radial-gradient(800px 520px at 85% 100%, rgba(255,120,180,.22), transparent 60%),
+      linear-gradient(160deg, #2b2a63, #3d2f6f 45%, #1c2c56);
+    box-shadow: 0 60px 120px -40px rgba(0,0,0,.9), 0 0 160px -50px rgba(123,108,240,.6);
+    user-select: none; -webkit-user-select: none;
+    -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent);
+  }
+  .menubar {
+    position: absolute; inset: 0 0 auto 0; height: 34px; display: flex; align-items: center; gap: 16px; padding: 0 16px;
+    background: rgba(20,20,34,.42); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    font: 500 13.5px var(--sans); color: #f0f1f6; white-space: nowrap;
+  }
+  .menubar b { font-weight: 700; }
+  .menubar .sp { flex: 1; }
+  .menubar .dim { opacity: .85; }
+  .menubar .mi { width: 16px; height: 16px; opacity: .9; }
+  .menubar .chev { opacity: .7; font-size: 12px; }
+
+  /* The notch, its two ears and the popout are one black shape. */
+  .notch {
+    position: absolute; top: 0; left: 50%; width: 190px; height: 34px; margin-left: -95px; background: #000; z-index: 3;
+    border-radius: 0 0 12px 12px; cursor: pointer; border: 0; padding: 0; transition: border-radius .25s;
+  }
+  .notch:focus-visible { outline: 2px solid var(--violet-hi); outline-offset: 2px; }
+  .ear {
+    position: absolute; top: 0; height: 34px; background: #000; z-index: 2; overflow: hidden; white-space: nowrap;
+    display: flex; align-items: center; gap: 5px; font: 600 12.5px var(--sans); font-variant-numeric: tabular-nums;
+    width: 0; transition: width .36s cubic-bezier(.3,1.2,.4,1), padding .36s;
+  }
+  .ear svg { width: 15px; height: 15px; flex: none; }
+  .ear span, .ear svg { opacity: 0; transition: opacity .18s; }
+  .ear.left { right: calc(50% + 94px); border-radius: 0 0 0 12px; justify-content: flex-start; }
+  .ear.right { left: calc(50% + 94px); border-radius: 0 0 12px 0; justify-content: flex-end; }
+  .screen.rest .ear.left.on { width: 46px; padding-left: 12px; }
+  .screen.rest .ear.right.on { width: 66px; padding-right: 12px; }
+  .screen.rest .ear.on span, .screen.rest .ear.on svg { opacity: 1; transition-delay: .3s; }
+  .screen.rest .has-left .notch, .screen.rest.has-left .notch { border-bottom-left-radius: 0; }
+  .screen.rest.has-right .notch { border-bottom-right-radius: 0; }
+  .screen:not(.rest) .notch { border-radius: 0; }
+
+  .pop {
+    position: absolute; top: 34px; left: 50%; transform: translateX(-50%); background: #000; z-index: 2; overflow: hidden;
+    width: 190px; height: 0; border-radius: 20px;
+    transition: width .42s cubic-bezier(.3,1.15,.4,1), height .36s cubic-bezier(.3,1.1,.4,1), border-radius .3s;
+  }
+  .screen.rest .pop { transition: width .3s ease .05s, height .3s ease; border-radius: 0 0 12px 12px; }
+  /* The concave shoulders where the notch meets the popout. */
+  .pop-top { position: absolute; top: 34px; left: 50%; width: 0; height: 0; z-index: 1; }
+  .layer { position: absolute; top: 0; left: 50%; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .12s, filter .2s; filter: blur(6px); }
+  .screen.glance .layer.strip, .screen.open .layer.grid, .screen.moment .layer.mom { opacity: 1; pointer-events: auto; filter: none; transition: opacity .24s .16s, filter .24s .16s; }
+
+  .strip { display: flex; gap: 6px; padding: 9px 12px 11px; overflow-x: auto; justify-content: safe center; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .chip {
+    display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 10px; background: var(--surface);
+    font: 600 13px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; border: 0; cursor: pointer; flex: none;
+  }
+  .chip:hover { background: #2a2a2d; }
+  .chip svg { width: 15px; height: 15px; flex: none; }
+  .chip.quiet { background: none; padding: 0 6px; opacity: .55; cursor: default; }
+
+  .grid { padding: 14px 14px 12px; }
+  .grid .head { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 6px 12px; font: 600 14px var(--sans); }
+  .grid .head span { font-weight: 400; font-size: 12px; color: rgba(255,255,255,.55); }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .cardx { background: var(--surface); border-radius: 16px; padding: 12px 13px 13px; text-align: left; grid-column: span 2; min-width: 0; border: 0; cursor: pointer; position: relative; }
+  .cardx.s { grid-column: span 1; }
+  .cardx:hover { background: #232326; }
+  .cardx .top { display: flex; align-items: center; gap: 7px; font-size: 12px; color: rgba(255,255,255,.6); height: 22px; }
+  .cardx .top svg { width: 14px; height: 14px; flex: none; }
+  .cardx .top .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cardx .val { font: 700 22px/1.2 var(--sans); letter-spacing: -.01em; font-variant-numeric: tabular-nums; margin-top: 4px; white-space: nowrap; }
+  .cardx .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); margin: 8px 0 7px; overflow: hidden; }
+  .cardx .bar i { display: block; height: 100%; border-radius: 2px; transition: width 1s linear; }
+  .cardx .det { font-size: 11.5px; color: rgba(255,255,255,.6); margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cardx .bar + .det { margin-top: 0; }
+  .pill { font: 600 11.5px var(--sans); background: rgba(255,255,255,.14); border-radius: 8px; padding: 3px 9px; border: 0; cursor: pointer; }
+  .pill:hover { background: rgba(255,255,255,.22); }
+  .grid .foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 6px 0; font-size: 11.5px; color: rgba(255,255,255,.55); }
+  .grid .foot svg { width: 14px; height: 14px; }
+
+  .mom { display: flex; align-items: center; gap: 12px; padding: 12px 14px 14px; text-align: left; }
+  .mom .tile { width: 36px; height: 36px; border-radius: 11px; background: var(--surface); display: grid; place-items: center; flex: none; color: var(--orange); }
+  .mom .tile svg { width: 18px; height: 18px; }
+  .mom .txt { flex: 1; min-width: 0; }
+  .mom .txt b { display: block; font: 600 14px var(--sans); }
+  .mom .txt span { font-size: 12px; color: rgba(255,255,255,.6); }
+  .mom .mb { font: 600 13px var(--sans); height: 30px; padding: 0 13px; border-radius: 9px; background: #2b2b2e; border: 0; cursor: pointer; }
+  .mom .mb.p { background: #fff; color: #000; }
+
+  .hint {
+    position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 1; display: flex; align-items: center; gap: 8px;
+    font: 600 13.5px var(--round); color: #fff; pointer-events: none; transition: opacity .3s; text-shadow: 0 1px 8px rgba(0,0,0,.5);
+  }
+  .hint svg { width: 16px; height: 16px; animation: nudge 1.6s ease-in-out infinite; }
+  @keyframes nudge { 50% { transform: translateY(-6px); } }
+  .screen:not(.rest) .hint, .screen.touched .hint { opacity: 0; }
+
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 22px; }
+  .ctl { font: 600 14px var(--round); color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+  .ctl:hover { color: var(--ink); border-color: rgba(123,108,240,.5); }
+  .ctl[aria-pressed="true"] { color: #fff; background: rgba(123,108,240,.22); border-color: rgba(123,108,240,.6); }
+
+  /* ---------- sections ---------- */
+  section { max-width: 1180px; margin: 0 auto; padding: 110px 28px 0; }
+  .kicker { font: 600 13px var(--round); letter-spacing: .1em; text-transform: uppercase; color: var(--violet-hi); margin: 0 0 12px; }
+  h2 { font: 750 clamp(32px, 4vw, 50px)/1.05 var(--round); letter-spacing: -.025em; margin: 0 0 18px; }
+  .sub { color: var(--muted); font-size: 19px; max-width: 660px; margin: 0; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 50px; }
+  .feature {
+    background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015));
+    border: 1px solid var(--line); border-radius: 20px; padding: 26px 24px 24px; transition: border-color .2s, transform .2s;
+  }
+  .feature:hover { border-color: rgba(123,108,240,.45); transform: translateY(-3px); }
+  .feature .ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 18px; background: rgba(123,108,240,.16); color: var(--violet-hi); }
+  .feature .ico.o { background: rgba(255,159,10,.12); color: var(--orange); }
+  .feature .ico.g { background: rgba(50,215,75,.12); color: var(--green); }
+  .feature .ico.c { background: rgba(100,210,255,.12); color: var(--cyan); }
+  .feature .ico svg { width: 22px; height: 22px; }
+  .feature h3 { font: 680 19px var(--round); margin: 0 0 6px; }
+  .feature p { color: var(--muted); font-size: 15.5px; margin: 0; }
+  code { font: 500 .88em var(--mono); background: rgba(255,255,255,.07); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; }
+
+  .sizes { margin-top: 50px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+  .sizes div { padding: 22px 20px; border-right: 1px solid var(--line); background: var(--card); }
+  .sizes div:last-child { border-right: none; }
+  .sizes b { display: block; font: 800 26px/1.1 var(--round); letter-spacing: -.02em; color: var(--violet-hi); margin-bottom: 6px; }
+  .sizes span { color: var(--muted); font-size: 14.5px; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+  .list { list-style: none; padding: 0; margin: 28px 0 0; }
+  .list li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 16px; }
+  .list li:last-child { border-bottom: none; }
+  .list li strong { color: var(--ink); font-weight: 600; }
+  .list li .k { flex: none; width: 22px; color: var(--violet-hi); font-family: var(--mono); }
+
+  .codecard { border-radius: 20px; border: 1px solid rgba(255,255,255,.12); background: linear-gradient(#121218, #08080c); box-shadow: 0 50px 100px -30px rgba(0,0,0,.9), 0 0 140px -40px rgba(123,108,240,.5); overflow: hidden; }
+  .codecard .bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid var(--line); font: 500 12px var(--mono); color: var(--faint); }
+  .codecard .bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.14); }
+  .codecard pre { margin: 0; padding: 18px 20px; font: 13.5px/1.65 var(--mono); color: #d7d9e6; overflow-x: auto; }
+  .codecard .k { color: var(--violet-hi); } .codecard .s { color: #a5e3a0; } .codecard .n { color: #ffcf7a; }
+  .codecard .result { border-top: 1px solid var(--line); padding: 16px; background: #000; }
+  .codecard .result .cardx { cursor: default; width: 100%; display: block; }
+
+  .apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 46px; }
+  .app { display: block; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 18px 16px; transition: border-color .2s, transform .2s; }
+  .app:hover { border-color: rgba(123,108,240,.45); transform: translateY(-3px); }
+  .app .g { width: 34px; height: 34px; border-radius: 10px; background: #000; display: grid; place-items: center; margin-bottom: 12px; border: 1px solid var(--line); }
+  .app .g svg { width: 17px; height: 17px; }
+  .app b { display: block; font: 650 16px var(--round); }
+  .app span { color: var(--muted); font-size: 14px; }
+
+  .final { margin: 130px auto 0; max-width: 1180px; padding: 0 28px; }
+  .final .card {
+    text-align: center; border-radius: 28px; padding: 80px 28px; border: 1px solid rgba(123,108,240,.3);
+    background: radial-gradient(700px 300px at 50% 0%, rgba(123,108,240,.28), transparent 70%), linear-gradient(180deg, #11111d, #08080d);
+  }
+  .final img.icon { width: 112px; height: 112px; margin: 0 auto 22px; filter: drop-shadow(0 20px 40px rgba(0,0,0,.6)); }
+  .final .sub { margin: 0 auto 32px; }
+  .steps { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 28px; margin-top: 30px; color: var(--muted); font-size: 15px; }
+  .steps b { color: var(--violet-hi); font-family: var(--round); margin-right: 6px; }
+
+  footer { max-width: 1180px; margin: 0 auto; padding: 50px 28px 60px; color: var(--faint); font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+  footer a { color: var(--muted); }
+
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (max-width: 920px) {
+    .split { grid-template-columns: 1fr; }
+    .features { grid-template-columns: 1fr 1fr; }
+    .sizes { grid-template-columns: 1fr 1fr; }
+    .sizes div:nth-child(2) { border-right: none; }
+    .sizes div:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .apps { grid-template-columns: 1fr 1fr; }
+    .menubar .opt { display: none; }
+  }
+  @media (max-width: 600px) {
+    .features, .sizes, .apps { grid-template-columns: 1fr; }
+    .sizes div { border-right: none; border-top: 1px solid var(--line); }
+    .sizes div:first-child { border-top: none; }
+    nav a.link { display: none; }
+    .stage-wrap { padding: 0 12px; }
+    .screen { height: 600px; }
+    .menubar .opt2 { display: none; }
+    .notch { width: 120px; margin-left: -60px; }
+    .ear.left { right: calc(50% + 59px); } .ear.right { left: calc(50% + 59px); }
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .cardx, .cardx.s { grid-column: span 2; }
+    .cardx.s { grid-column: span 1; }
+    .cardx .val { font-size: 19px; }
+    .mom { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="glow" aria-hidden="true"></div>
+
+<nav>
+  <a class="brand" href="#"><img src="img/icon.png" alt="">Notchbar</a>
+  <span class="spacer"></span>
+  <a class="link" href="#how">How it works</a>
+  <a class="link" href="#publish">For your apps</a>
+  <a class="link" href="https://github.com/ten1seven/notchbar">GitHub</a>
+</nav>
+
+<header class="hero">
+  <span class="eyebrow"><span class="dot"></span>Early preview for macOS</span>
+  <h1>The notch hides your menu bar. <span class="grad">Now it holds it.</span></h1>
+  <p class="lede">When menu bar items don't fit beside a MacBook's notch, macOS quietly drops them.
+    Notchbar gives them a home: <strong>hover the notch and they're all there,</strong> with live
+    readouts, buttons and alerts from the apps that choose to publish to it.</p>
+  <div class="cta">
+    <a class="btn" href="https://github.com/ten1seven/notchbar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>
+      Get it on GitHub
+    </a>
+    <a class="btn ghost" href="#publish">Publish from your app</a>
+  </div>
+  <p class="meta"><b>Version 0.1.0</b> · macOS 15 or later · MacBooks with a notch · built from source for now</p>
+</header>
+
+<div class="stage-wrap">
+  <div class="screen rest has-left has-right" id="screen" aria-label="A pretend MacBook screen. Hover or click the notch to open Notchbar.">
+    <div class="menubar" aria-hidden="true">
+      <b></b><b>Finder</b><span class="dim opt2">File</span><span class="dim opt2">Edit</span><span class="dim opt">View</span><span class="dim opt">Go</span><span class="dim opt">Window</span><span class="dim opt">Help</span>
+      <span class="sp"></span>
+      <span class="chev opt2" title="macOS's own overflow button">‹</span>
+      <svg class="mi opt" viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="3" width="14" height="14" rx="4"/></svg>
+      <svg class="mi opt2" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8c4.5-4 9.500-4 14 0M6 11.500c2.500-2.300 5.500-2.300 8 0"/><circle cx="10" cy="15" r="1.300" fill="currentColor" stroke="none"/></svg>
+      <svg class="mi opt2" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.600"><rect x="1" y="5" width="19" height="10" rx="3"/><rect x="3" y="7" width="12" height="6" rx="1.500" fill="currentColor" stroke="none"/><path d="M22 8.500v3" stroke-linecap="round"/></svg>
+      <span class="dim" id="clock">Tue 9:41 AM</span>
+    </div>
+
+    <div class="ear left on" id="ear-left" aria-hidden="true"></div>
+    <div class="ear right on" id="ear-right" aria-hidden="true"></div>
+    <button class="notch" id="notch" aria-label="The notch. Click to open or close Notchbar." aria-expanded="false"></button>
+
+    <div class="pop" id="pop">
+      <div class="layer strip" id="strip"></div>
+      <div class="layer grid" id="grid"></div>
+      <div class="layer mom" id="mom"></div>
+    </div>
+
+    <div class="hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V6m0 0-5 5m5-5 5 5"/></svg>Try it: hover the notch, then click it</div>
+  </div>
+
+  <div class="controls" role="group" aria-label="Show Notchbar in each of its sizes">
+    <button class="ctl" data-mode="rest" aria-pressed="true">At rest</button>
+    <button class="ctl" data-mode="glance" aria-pressed="false">Glance</button>
+    <button class="ctl" data-mode="open" aria-pressed="false">Open</button>
+    <button class="ctl" data-mode="moment" aria-pressed="false">Play a moment</button>
+  </div>
+</div>
+
+<section id="how">
+  <p class="kicker reveal">One shape, four sizes</p>
+  <h2 class="reveal">It grows out of the notch, and only as far as you need.</h2>
+  <p class="sub reveal">Notchbar draws itself as part of the notch. Most of the time it's a few characters wide. Hover and it's a strip. Click and it's a panel. Then it folds back.</p>
+  <div class="sizes reveal">
+    <div><b>At rest</b><span>Up to two things that are happening right now sit against the notch: a running timer, a build, a session at work.</span></div>
+    <div><b>Glance</b><span>Hover the notch for one row of everything macOS tucked away, each with its current readout.</span></div>
+    <div><b>Open</b><span>Click for a card per app, with a bar, a detail line and buttons you can press without opening the app.</span></div>
+    <div><b>Moments</b><span>When an app has news, the notch opens by itself with one line and a button or two, then closes.</span></div>
+  </div>
+
+  <div class="features">
+    <div class="feature reveal">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v2.500a1.500 1.500 0 0 0 1.500 1.500h3A1.500 1.500 0 0 0 15 7.500V5"/></svg></div>
+      <h3>Nothing goes missing</h3>
+      <p>Notchbar reads which items macOS has hidden on the notch display and lists them in your menu bar's own order. Items that fit stay where they are.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.500-7 4 14 2.500-7h5"/></svg></div>
+      <h3>Live, not a screenshot</h3>
+      <p>Apps that publish to Notchbar show real data: a percentage with a bar, a count, a clock that ticks. No Screen Recording permission, no stale pixels.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico o"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2M10 2h4"/></svg></div>
+      <h3>Beside the notch while it matters</h3>
+      <p>A timer counts down against the notch and steps aside when it ends. The newest live item takes the better side; the one before it moves across.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></div>
+      <h3>Act without opening anything</h3>
+      <p>Pause a timer, stop one, flip a switch. Cards and moments carry buttons, and a click on a chip can be the action itself.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h6"/><path d="m17 14 3 3-3 3"/></svg></div>
+      <h3>Smart about space</h3>
+      <p>The room beside the notch changes with every app's menus. Notchbar measures it, shows a readout where one fits, a glyph where only that does, and nothing where neither will.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico o"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.700 21a2 2 0 0 1-3.400 0"/></svg></div>
+      <h3>Moments, with restraint</h3>
+      <p>Each alert shows once. An app gets one every thirty seconds at most, none over a full-screen app, and a right-click silences an app for good.</p>
+    </div>
+  </div>
+</section>
+
+<section id="publish">
+  <div class="split">
+    <div>
+      <p class="kicker reveal">For your own apps and scripts</p>
+      <h2 class="reveal">Publishing is one small JSON file.</h2>
+      <p class="sub reveal">No SDK, no server, no entitlement. An app or a shell script writes a file into Notchbar's folder and rewrites it when something changes. Notchbar picks it up in about a third of a second.</p>
+      <ul class="list reveal">
+        <li><span class="k">%</span><span><strong>Readouts:</strong> text, a detail line, a progress bar, a tint and your own glyph.</span></li>
+        <li><span class="k">▸</span><span><strong>Actions:</strong> a URL for the click and up to two buttons.</span></li>
+        <li><span class="k">●</span><span><strong>Live:</strong> a short readout or a time Notchbar counts for you, beside the notch.</span></li>
+        <li><span class="k">!</span><span><strong>Alerts:</strong> one line and buttons, shown once per id.</span></li>
+        <li><span class="k">∅</span><span><strong>Nothing left behind:</strong> a publisher does nothing unless Notchbar is installed.</span></li>
+      </ul>
+      <p class="reveal" style="margin-top:26px"><a class="btn ghost" href="https://github.com/ten1seven/notchbar/blob/main/PUBLISHING.md">Read the publishing guide</a></p>
+    </div>
+    <div class="codecard reveal" aria-label="An example published file and the card Notchbar draws from it">
+      <div class="bar"><i></i><i></i><i></i>&nbsp; ~/Library/Application Support/Notchbar/items/deploys.json</div>
+<pre>{
+  <span class="k">"title"</span>: <span class="s">"Deploys"</span>,
+  <span class="k">"text"</span>: <span class="s">"82%"</span>,
+  <span class="k">"detail"</span>: <span class="s">"Build minutes · resets in 9 days"</span>,
+  <span class="k">"progress"</span>: <span class="n">0.82</span>,
+  <span class="k">"tint"</span>: <span class="s">"orange"</span>,
+  <span class="k">"symbol"</span>: <span class="s">"triangle.fill"</span>,
+  <span class="k">"live"</span>: { <span class="k">"startedAt"</span>: <span class="n">1796960000</span> },
+  <span class="k">"actions"</span>: [{ <span class="k">"title"</span>: <span class="s">"Open"</span>, <span class="k">"url"</span>: <span class="s">"myapp://open"</span> }]
+}</pre>
+      <div class="result">
+        <div class="cardx">
+          <div class="top"><svg viewBox="0 0 20 20" fill="#ff9f0a"><path d="M10 3.200 18 16.500H2z"/></svg><span class="nm">Deploys</span><span class="pill">Open</span></div>
+          <div class="val">82%</div>
+          <div class="bar"><i style="width:82%;background:var(--orange)"></i></div>
+          <div class="det">Build minutes · resets in 9 days</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="apps">
+  <p class="kicker reveal">Already publishing</p>
+  <h2 class="reveal">Eight menu bar apps that speak Notchbar.</h2>
+  <p class="sub reveal">Each of these works on its own, and shows up in the notch with live data when Notchbar is installed. Everything else still appears, as an icon you can click.</p>
+  <div class="apps">
+    <a class="app reveal" href="https://ten1seven.github.io/menubar-countdown-timer/"><div class="g" data-g="timer"></div><b>Menubar Timer</b><span>Counts down beside the notch and rings there when it ends.</span></a>
+    <a class="app reveal" href="https://ten1seven.github.io/awake-app/"><div class="g" data-g="eye"></div><b>Awake</b><span>Click its chip to keep your Mac awake, or let it sleep.</span></a>
+    <a class="app reveal" href="https://ten1seven.github.io/nordic-conditions-app/"><div class="g" data-g="snow"></div><b>Nordic Conditions</b><span>Trails open, new snow, and a moment for fresh grooming.</span></a>
+    <a class="app reveal" href="https://ten1seven.github.io/github-status-app/"><div class="g" data-g="git"></div><b>GitHub Status</b><span>Reviews waiting, CI running, and a moment when it goes red.</span></a>
+    <a class="app reveal" href="https://ten1seven.github.io/vercel-status-app/"><div class="g" data-g="tri"></div><b>Vercel Status</b><span>Usage as a bar, and a clock while a deployment builds.</span></a>
+    <a class="app reveal" href="https://ten1seven.github.io/claude-usage-app/"><div class="g" data-g="bot"></div><b>Claude Usage</b><span>Session and weekly limits, and how many sessions are working.</span></a>
+    <a class="app reveal" href="https://ten1seven.github.io/meili-status/"><div class="g" data-g="meili"></div><b>Meili Status</b><span>Searches against your plan, with a moment near the limit.</span></a>
+    <a class="app reveal" href="https://useyield.app/"><div class="g" data-g="clock"></div><b>Yield</b><span>Your running Harvest timer, with pause and resume on its card.</span></a>
+  </div>
+</section>
+
+<section id="know">
+  <div class="split">
+    <div>
+      <p class="kicker reveal">Good to know</p>
+      <h2 class="reveal">An early preview, said plainly.</h2>
+      <p class="sub reveal">Notchbar is a personal tool that's grown up enough to share. It isn't notarized or packaged as a download yet, so for now you build it yourself.</p>
+    </div>
+    <ul class="list reveal" style="margin-top:0">
+      <li><span class="k">1</span><span><strong>It needs Accessibility.</strong> That's how it sees which items are hidden and opens them. Nothing else is asked for.</span></li>
+      <li><span class="k">2</span><span><strong>It stays on your Mac.</strong> Notchbar makes no network connections. Published files are read from a local folder.</span></li>
+      <li><span class="k">3</span><span><strong>It needs a notch.</strong> The panel lives on the built-in display. On an external display alone, it stays out of the way.</span></li>
+      <li><span class="k">4</span><span><strong>Some items can't be opened.</strong> If macOS never draws an item anywhere, a click has nothing to land on, unless its app publishes an action.</span></li>
+    </ul>
+  </div>
+</section>
+
+<div class="final">
+  <div class="card reveal">
+    <img class="icon" src="img/icon.png" alt="">
+    <h2>Put your notch to work.</h2>
+    <p class="sub">The source is on GitHub, and for now you build it yourself. You'll need Xcode, XcodeGen and your own signing team set in <code>project.yml</code>.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/ten1seven/notchbar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>
+        Get it on GitHub
+      </a>
+      <a class="btn ghost" href="https://github.com/ten1seven/notchbar/blob/main/PUBLISHING.md">Publishing guide</a>
+    </div>
+    <div class="steps"><span><b>1</b>Clone the repository</span><span><b>2</b>Run <code>scripts/install.sh</code></span><span><b>3</b>Allow Accessibility, then hover the notch</span></div>
+  </div>
+</div>
+
+<footer>
+  <span>Notchbar · Version 0.1.0 · Made in Colorado.</span>
+  <a href="https://github.com/ten1seven/notchbar">Source on GitHub</a>
+</footer>
+
+<script>
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+
+// ---------- glyphs: single-colour marks, as a publishing app would send ----------
+const G = {
+  timer: c => `<svg viewBox="0 0 20 20" fill="${c}"><path d="M5 2.500h10a1 1 0 0 1 0 2h-.600c-.300 2.400-1.600 4-3 5.500 1.400 1.500 2.700 3.100 3 5.500h.600a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2h.600c.300-2.400 1.600-4 3-5.500-1.400-1.500-2.700-3.100-3-5.500H5a1 1 0 0 1 0-2zm2.600 2c.300 1.700 1.300 3 2.400 4.100 1.100-1.100 2.100-2.400 2.400-4.100z"/></svg>`,
+  pause: c => `<svg viewBox="0 0 20 20" fill="${c}"><rect x="4.500" y="3.500" width="4" height="13" rx="1.200"/><rect x="11.500" y="3.500" width="4" height="13" rx="1.200"/></svg>`,
+  eye: c => `<svg viewBox="0 0 20 20" fill="${c}"><path fill-rule="evenodd" d="M10 4.500c4 0 7 3 8.500 5.500-1.500 2.500-4.500 5.500-8.500 5.500S3 12.500 1.500 10C3 7.500 6 4.500 10 4.500zm0 2.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>`,
+  eyeOff: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.800" stroke-linecap="round"><path d="M2 10c1.600-2.500 4.400-5 8-5s6.400 2.500 8 5c-1.600 2.500-4.400 5-8 5s-6.400-2.500-8-5zM3.500 3.500l13 13"/></svg>`,
+  snow: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.700" stroke-linecap="round"><path d="M10 2v16M3 6l14 8M17 6 3 14M7.500 3.500 10 6l2.500-2.500M7.500 16.500 10 14l2.500 2.500"/></svg>`,
+  git: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.800" stroke-linecap="round"><circle cx="5.500" cy="4.500" r="2"/><circle cx="5.500" cy="15.500" r="2"/><circle cx="14.500" cy="8" r="2"/><path d="M5.500 6.500v7M14.500 10c0 2.500-4 2-9 3.500"/></svg>`,
+  tri: c => `<svg viewBox="0 0 20 20" fill="${c}"><path d="M10 3.200 18 16.500H2z"/></svg>`,
+  bot: c => `<svg viewBox="0 0 20 20" fill="${c}"><path d="M4 5h12v2h2v4h-2v2h-2v3h-2v-3H8v3H6v-3H4v-2H2V7h2zm3 2.500v2h2v-2zm4 0v2h2v-2z"/></svg>`,
+  meili: c => `<svg viewBox="0 0 20 20" fill="${c}"><path d="M5.500 4H8L5 16H2.500zM10.500 4H13l-3 12H7.500zM15.500 4H18l-3 12h-2.500z"/></svg>`,
+  clock: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.800" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.500 2"/></svg>`,
+  gear: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.600" stroke-linecap="round"><circle cx="10" cy="10" r="2.600"/><path d="M10 2.500v2M10 15.500v2M2.500 10h2M15.500 10h2M4.700 4.700l1.400 1.400M13.900 13.900l1.400 1.400M4.700 15.300l1.400-1.400M13.900 6.100l1.400-1.400"/></svg>`,
+};
+document.querySelectorAll('[data-g]').forEach(el => {
+  const tints = { timer: '#fff', eye: '#fff', snow: 'var(--cyan)', git: '#fff', tri: 'var(--orange)', bot: 'var(--green)', meili: 'var(--green)', clock: '#fff' };
+  el.innerHTML = G[el.dataset.g](tints[el.dataset.g]);
+});
+
+// ---------- pretend published items ----------
+const TIMER_LEN = 300;
+const state = { timerLeft: 272, timerPaused: false, awake: true, sessions: 2, deployAt: Date.now() - 41000 };
+const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const tint = f => f < .6 ? 'var(--green)' : f < .9 ? 'var(--orange)' : 'var(--red)';
+
+function items() {
+  return [
+    { id: 'timer', name: 'Menubar Timer', glyph: G[state.timerPaused ? 'pause' : 'timer']('#fff'), text: fmt(state.timerLeft),
+      progress: state.timerLeft / TIMER_LEN, color: '#e8e8ea', detail: '5 min timer' + (state.timerPaused ? ' · paused' : ''),
+      buttons: [state.timerPaused ? 'Resume' : 'Pause'], act: 'timer', wide: true },
+    { id: 'nordic', name: 'Nordic Conditions', glyph: G.snow('var(--cyan)'), text: '97%  ❄ 2″  24°', progress: .97, color: 'var(--cyan)',
+      detail: 'Open · groomed 6:40 AM · 78 of 79 km', wide: true },
+    { id: 'github', name: 'GitHub Status', glyph: G.git('#fff'), text: '2 to review', detail: 'All systems operational', wide: true },
+    { id: 'awake', name: 'Awake', glyph: G[state.awake ? 'eye' : 'eyeOff']('#fff'), text: state.awake ? 'On' : 'Off',
+      detail: state.awake ? "Your Mac won't doze off until you say so." : "Your Mac can sleep whenever it's ready.", act: 'awake', wide: true },
+    { id: 'vercel', name: 'Vercel Status', glyph: G.tri('var(--orange)'), text: '82%', progress: .82, color: tint(.82), detail: 'Build minutes' },
+    { id: 'meili', name: 'Meili Status', glyph: G.meili('var(--green)'), text: '30%', progress: .30, color: tint(.30), detail: '14.900 of 50K'.replace('.900', '.9K') },
+    { id: 'claude', name: 'Claude Usage', glyph: G.bot('var(--green)'), text: 'Session 44%', progress: .44, color: tint(.44),
+      detail: `Resets 11:20 PM · ${state.sessions} working`, wide: true },
+  ];
+}
+
+const screen = $('screen'), pop = $('pop'), notch = $('notch');
+let mode = 'rest';
+
+function drawEars() {
+  $('ear-right').innerHTML = `${G[state.timerPaused ? 'pause' : 'timer']('#fff')}<span>${fmt(state.timerLeft)}</span>`;
+  $('ear-left').innerHTML = `${G.bot('var(--green)')}<span>${state.sessions}</span>`;
+}
+function drawStrip() {
+  $('strip').innerHTML = items().map(i =>
+    `<button class="chip" data-act="${i.act || ''}" title="${i.name}">${i.glyph}<span>${i.text}</span></button>`).join('') +
+    `<span class="chip quiet" title="An app that doesn't publish: shown as its icon"><svg viewBox="0 0 20 20" fill="#fff"><rect x="3" y="3" width="14" height="14" rx="4"/></svg></span>`;
+}
+function drawGrid() {
+  const day = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  $('grid').innerHTML = `<div class="head">${day}<span>8 tucked away</span></div><div class="cards">` + items().map(i =>
+    `<div class="cardx${i.wide ? '' : ' s'}" role="button" tabindex="-1" data-act="${i.act || ''}">
+      <div class="top">${i.glyph}<span class="nm">${i.name}</span>${(i.buttons || []).map(b => `<button class="pill" data-act="${i.act}">${b}</button>`).join('')}</div>
+      <div class="val">${i.text}</div>
+      ${i.progress != null ? `<div class="bar"><i style="width:${Math.max(0, Math.min(1, i.progress)) * 100}%;background:${i.color}"></i></div>` : ''}
+      <div class="det">${i.detail}</div></div>`).join('') +
+    `</div><div class="foot">${G.gear('rgba(255,255,255,.55)')}<span>Quit Notchbar</span></div>`;
+}
+function drawMoment() {
+  $('mom').innerHTML = `<div class="tile">${G.timer('currentColor')}</div>
+    <div class="txt"><b>Timer finished</b><span>Menubar Timer · 5 min</span></div>
+    <button class="mb" data-act="again">Again</button><button class="mb p" data-act="done">Done</button>`;
+}
+
+// The popout takes the size of whichever layer is showing: one black shape, resized.
+function fit() {
+  const max = screen.clientWidth - 16;
+  const layer = { glance: $('strip'), open: $('grid'), moment: $('mom') }[mode];
+  // The pretend screen grows when the panel needs more room than it has, as on a phone.
+  screen.style.height = '';
+  if (!layer) { pop.style.width = notch.offsetWidth + 'px'; pop.style.height = '0px'; return; }
+  const want = { glance: 760, open: 680, moment: 470 }[mode];
+  const w = Math.min(want, max);
+  layer.style.width = w + 'px';
+  pop.style.width = w + 'px';
+  pop.style.height = layer.offsetHeight + 'px';
+  const need = 34 + layer.offsetHeight + 110;
+  if (need > screen.clientHeight) screen.style.height = need + 'px';
+}
+function setMode(next, byUser) {
+  mode = next;
+  if (byUser) { screen.classList.add('touched'); clearTimeout(tour); }
+  screen.classList.remove('rest', 'glance', 'open', 'moment');
+  screen.classList.add(mode);
+  notch.setAttribute('aria-expanded', mode !== 'rest');
+  document.querySelectorAll('.ctl').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  clearTimeout(momentTimer);
+  if (mode === 'moment') momentTimer = setTimeout(() => { if (mode === 'moment' && !pop.matches(':hover')) setMode('rest'); }, 5200);
+  fit();
+}
+function render() { drawEars(); drawStrip(); drawGrid(); drawMoment(); fit(); }
+
+let momentTimer, leaveTimer, tour;
+const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+if (fine) {
+  [notch, $('ear-left'), $('ear-right')].forEach(el => el.addEventListener('mouseenter', () => { if (mode === 'rest') setMode('glance', true); }));
+  [notch, pop].forEach(el => {
+    el.addEventListener('mouseenter', () => clearTimeout(leaveTimer));
+    el.addEventListener('mouseleave', () => { leaveTimer = setTimeout(() => { if (mode === 'glance' || mode === 'open') setMode('rest', true); }, 450); });
+  });
+}
+notch.addEventListener('click', () => setMode(mode === 'open' ? (fine ? 'glance' : 'rest') : mode === 'rest' && !fine ? 'glance' : 'open', true));
+document.querySelectorAll('.ctl').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.mode === 'moment') { setMode('rest', true); setTimeout(() => setMode('moment', true), reduce ? 0 : 380); }
+  else setMode(b.dataset.mode, true);
+}));
+pop.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || !el.dataset.act) return;
+  e.stopPropagation();
+  const act = el.dataset.act;
+  if (act === 'awake') state.awake = !state.awake;
+  if (act === 'timer') state.timerPaused = !state.timerPaused;
+  if (act === 'again') { state.timerLeft = TIMER_LEN; state.timerPaused = false; setMode('rest', true); }
+  if (act === 'done') setMode('rest', true);
+  render();
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && mode !== 'rest') setMode('rest', true); });
+addEventListener('resize', fit);
+
+// The timer ticks; when it runs out, the notch says so.
+setInterval(() => {
+  if (!state.timerPaused) state.timerLeft -= 1;
+  if (state.timerLeft <= 0) {
+    state.timerLeft = TIMER_LEN;
+    if (mode === 'rest') setMode('moment');
+  }
+  // Only the text that moves is redrawn, so buttons under the cursor aren't replaced mid-click.
+  $('ear-right').querySelector('span').textContent = fmt(state.timerLeft);
+  const chip = $('strip').querySelector('.chip span'); if (chip) chip.textContent = fmt(state.timerLeft);
+  const card = $('grid').querySelector('.cardx'); if (card) {
+    card.querySelector('.val').textContent = fmt(state.timerLeft);
+    card.querySelector('.bar i').style.width = state.timerLeft / TIMER_LEN * 100 + '%';
+  }
+}, 1000);
+
+const tickClock = () => $('clock').textContent = new Date().toLocaleDateString([], { weekday: 'short' }) + ' ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+tickClock(); setInterval(tickClock, 15000);
+
+render();
+// A short tour on load, so the page shows what it does before anyone touches it.
+if (!reduce) {
+  tour = setTimeout(() => { setMode('glance'); tour = setTimeout(() => { setMode('open'); tour = setTimeout(() => setMode('rest'), 3600); }, 2400); }, 1400);
+}
+
+// Reveal on scroll.
+(() => {
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+})();
+</script>
+</body>
+</html>
