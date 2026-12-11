@@ -3,6 +3,21 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.1.7</title>
+      <pubDate>Fri, 11 Dec 2026 12:53:58 -0700</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>0.1.7</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>A Messages widget: the unread count beside the notch, and a nudge every ten minutes while messages wait. Optionally counts with Messages closed, using Full Disk Access.</li>
+          <li>Calendar says how soon an event starts ("in 9m") instead of a ticking countdown.</li>
+          <li>Cards in the open panel are more compact, so the panel is shorter.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.1.7/Notchbar.zip" length="1819714" type="application/octet-stream" sparkle:edSignature="Xfd15u1HL+CoaKaR+0nPeFviunJ9YD9nlMavLSh3+Eq7c+B/n4x7eqIzLAaAYhjW9tHDojNRi5VC8j6xPFiXDg=="/>
+    </item>
+    <item>
       <title>Version 0.1.6</title>
       <sparkle:version>7</sparkle:version>
       <sparkle:shortVersionString>0.1.6</sparkle:shortVersionString>

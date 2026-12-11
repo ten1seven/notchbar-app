@@ -410,13 +410,14 @@
 
 <section id="widgets">
   <p class="kicker reveal">Built in</p>
-  <h2 class="reveal">Four widgets for the things macOS already knows.</h2>
+  <h2 class="reveal">Five widgets for the things macOS already knows.</h2>
   <p class="sub reveal">Each one is off until you switch it on in Settings, and asks for its own permission only then. They share the notch on the same terms as everything else.</p>
   <div class="apps">
     <div class="app reveal"><div class="g" data-g="cal"></div><b>Calendar</b><span>Your next event, with how soon it starts beside the notch for the last fifteen minutes, and a Join button when there's a call link.</span></div>
     <div class="app reveal"><div class="g" data-g="check"></div><b>Reminders</b><span>What's due today, a ring to tick each one off, and a moment when one comes due.</span></div>
     <div class="app reveal"><div class="g" data-g="note"></div><b>Now Playing</b><span>Music or Spotify: the cover beside the notch with sound bars next to it, and a card in the cover's own colour.</span></div>
     <div class="app reveal"><div class="g" data-g="batt"></div><b>Battery</b><span>Charge and time left, and a nudge when you plug in or run low.</span></div>
+    <div class="app reveal"><div class="g" data-g="bubble"></div><b>Messages</b><span>How many messages are unread, beside the notch, and a nudge every ten minutes until you read them. Only the number is read, never the messages.</span></div>
   </div>
 </section>
 
@@ -528,6 +529,7 @@ const G = {
   bot: c => `<svg viewBox="0 0 20 20" fill="${c}"><path d="M4 5h12v2h2v4h-2v2h-2v3h-2v-3H8v3H6v-3H4v-2H2V7h2zm3 2.500v2h2v-2zm4 0v2h2v-2z"/></svg>`,
   meili: c => `<svg viewBox="0 0 20 20" fill="${c}"><path d="M5.500 4H8L5 16H2.500zM10.500 4H13l-3 12H7.500zM15.500 4H18l-3 12h-2.500z"/></svg>`,
   clock: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.800" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.500 2"/></svg>`,
+  bubble: c => `<svg viewBox="0 0 20 20" fill="${c}"><path d="M10 3c-4.4 0-8 2.9-8 6.5 0 2 1.1 3.8 2.9 5-.2 1-.8 2-1.6 2.6 1.6.1 3.2-.5 4.3-1.5.8.2 1.6.4 2.4.4 4.4 0 8-2.9 8-6.5S14.4 3 10 3z"/></svg>`,
   batt: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.600"><rect x="2" y="6" width="14" height="8" rx="2.200"/><rect x="4" y="8" width="8" height="4" rx=".800" fill="${c}" stroke="none"/><path d="M18 9v2" stroke-linecap="round"/></svg>`,
   check: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 1.500 1.500L7 5M3 13l1.500 1.500L7 12M10 6.500h7M10 13.500h7"/></svg>`,
   cal: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.700" stroke-linecap="round"><rect x="3" y="4" width="14" height="13" rx="3"/><path d="M3 8.500h14M7 2.500v3M13 2.500v3"/></svg>`,
@@ -535,7 +537,7 @@ const G = {
   gear: c => `<svg viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.600" stroke-linecap="round"><circle cx="10" cy="10" r="2.600"/><path d="M10 2.500v2M10 15.500v2M2.500 10h2M15.500 10h2M4.700 4.700l1.400 1.400M13.900 13.900l1.400 1.400M4.700 15.300l1.400-1.400M13.900 6.100l1.400-1.400"/></svg>`,
 };
 document.querySelectorAll('[data-g]').forEach(el => {
-  const tints = { timer: '#fff', eye: '#fff', snow: 'var(--cyan)', git: '#fff', tri: 'var(--orange)', bot: 'var(--green)', meili: 'var(--green)', clock: '#fff', cal: '#ff6961', check: '#4ea1ff', note: '#f6a23a', batt: 'var(--green)' };
+  const tints = { timer: '#fff', eye: '#fff', snow: 'var(--cyan)', git: '#fff', tri: 'var(--orange)', bot: 'var(--green)', meili: 'var(--green)', clock: '#fff', cal: '#ff6961', check: '#4ea1ff', note: '#f6a23a', batt: 'var(--green)', bubble: 'var(--green)' };
   el.innerHTML = G[el.dataset.g](tints[el.dataset.g]);
 });
 
