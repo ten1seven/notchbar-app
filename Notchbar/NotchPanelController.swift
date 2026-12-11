@@ -42,6 +42,9 @@ final class NotchPanelController {
     // Geometry of the notch display. `notchRect` is AppKit coordinates; the others are CoreGraphics.
     private var notchRect = CGRect.zero
     private var notchScreenCG = CGRect.zero
+    /// The shape's outline at the last check, and an earlier one the cursor may still be in.
+    private var watchedShape: CGRect?
+    private var graceShape: CGRect?
     private var notchLeftX: CGFloat = 0
     private var notchRightX: CGFloat = 0
 
@@ -130,6 +133,7 @@ final class NotchPanelController {
         notchRightX = notchScreenCG.minX + (right.minX - screen.frame.minX)
         model.notchSize = notchRect.size
 
+        DrawerModel.maxHeight = max(screen.frame.height - 40, 400)
         let panel = self.panel ?? makePanel()
         self.panel = panel
         panel.setFrame(CGRect(x: notchRect.midX - DrawerModel.panelWidth / 2,
@@ -264,14 +268,26 @@ final class NotchPanelController {
             // The shape's bounding box, which includes the notch it hangs from.
             let size = self.model.shapeSize
             let visible = CGRect(x: self.notchRect.midX - size.width / 2, y: self.notchRect.maxY - size.height,
-                                 width: size.width, height: size.height)
-            if !visible.insetBy(dx: -12, dy: -12).contains(NSEvent.mouseLocation) { self.collapse() }
+                                 width: size.width, height: size.height).insetBy(dx: -12, dy: -12)
+            // When the shape changes under the cursor, as it does when the strip's far end is
+            // clicked to open the narrower panel, the old outline still counts until the cursor
+            // has come inside the new one.
+            if let last = self.watchedShape, last != visible { self.graceShape = last }
+            self.watchedShape = visible
+            let cursor = NSEvent.mouseLocation
+            if visible.contains(cursor) {
+                self.graceShape = nil
+            } else if self.graceShape?.contains(cursor) != true {
+                self.collapse()
+            }
         }
     }
 
     private func collapse() {
         exitTimer?.invalidate()
         exitTimer = nil
+        watchedShape = nil
+        graceShape = nil
         model.mode = .collapsed
         panel?.ignoresMouseEvents = true
         // An alert that arrived while the panel was in use gets its turn, if it's still news.

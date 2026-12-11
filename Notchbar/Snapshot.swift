@@ -91,6 +91,8 @@ enum Snapshot {
         """
         try? facts.write(to: folder.appendingPathComponent("layout.txt"), atomically: true, encoding: .utf8)
 
+        // Tall enough that a full grid is drawn without scrolling, as on a real display.
+        DrawerModel.maxHeight = 940
         for (mode, name) in [(PanelMode.collapsed, "rest"), (.glance, "glance"), (.open, "open"),
                              (.collapsed, "rest-roomy"), (.collapsed, "rest-shared"), (.moment, "moment")] {
             if mode == .moment {

@@ -96,7 +96,9 @@ struct Moment {
 final class DrawerModel: ObservableObject {
     /// Size of the (mostly transparent) window the shape is drawn in.
     static let panelWidth: CGFloat = 900
-    static let maxHeight: CGFloat = 640
+    /// The panel window's height, and so the most the open panel can grow to. The controller sets
+    /// it from the screen, so the cards only scroll when they are taller than the display.
+    static var maxHeight: CGFloat = 640
     static let openWidth: CGFloat = 720
     static let columns = 4
     static let gap: CGFloat = 8
@@ -816,7 +818,8 @@ private struct OpenPanel: View {
                     }
                 }
                 .scrollIndicators(.never)
-                .frame(height: min(gridHeight, DrawerModel.maxHeight - 150))
+                // Exactly as tall as its cards; it scrolls only when the screen can't hold them.
+                .frame(height: min(gridHeight, DrawerModel.maxHeight - 170))
             }
             HStack(spacing: 6) {
                 Button {
