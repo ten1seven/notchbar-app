@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Shows the system prompt once if we aren't trusted yet; the drawer also explains what to do.
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         controller = NotchPanelController()
+        // Starts the daily update check.
+        _ = Updater.shared
     }
 
     /// Opening the app while it is already running: with no Dock icon or menu bar item, this is

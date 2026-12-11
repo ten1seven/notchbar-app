@@ -30,6 +30,7 @@ private struct SettingsView: View {
     @State private var login = SMAppService.mainApp.status
     @State private var loginError: String?
     @State private var trusted = AXIsProcessTrusted()
+    @ObservedObject private var updater = Updater.shared
 
     private var inApplications: Bool { Bundle.main.bundlePath.hasPrefix("/Applications/") }
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
@@ -58,6 +59,12 @@ private struct SettingsView: View {
             }
             Section {
                 LabeledContent("Version", value: version)
+                if updater.isAvailable {
+                    Button(updater.availableVersion.map { "Install Notchbar \($0)…" } ?? "Check for Updates…") {
+                        updater.checkForUpdates()
+                    }
+                    note("Notchbar checks for a new version once a day.")
+                }
                 Button("Quit Notchbar") { NSApp.terminate(nil) }
             }
         }

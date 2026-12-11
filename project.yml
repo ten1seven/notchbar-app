@@ -2,11 +2,18 @@ name: Notchbar
 options:
   deploymentTarget:
     macOS: "15.0"
+packages:
+  # Auto-updates from the appcast on the project's GitHub Pages site.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.6.0"
 targets:
   Notchbar:
     type: application
     platform: macOS
     sources: [Notchbar]
+    dependencies:
+      - package: Sparkle
     info:
       path: Notchbar/Info.plist
       properties:
@@ -16,6 +23,11 @@ targets:
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
         LSApplicationCategoryType: public.app-category.utilities
+        # Sparkle: the appcast lives on the GitHub Pages site, and updates must be signed with this key.
+        SUFeedURL: https://ten1seven.github.io/notchbar-app/appcast.xml
+        SUPublicEDKey: yiIposrMaKojOLVoGma7J+zHW9DXy6Lp3K4DgmEvjbE=
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jeremyfields.Notchbar

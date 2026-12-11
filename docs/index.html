@@ -314,7 +314,7 @@
     </a>
     <a class="btn ghost" href="#publish">Publish from your app</a>
   </div>
-  <p class="meta"><b>Version 0.1.0</b> · macOS 15 or later · MacBooks with a notch · signed and notarized</p>
+  <p class="meta"><b class="version">Version 0.1.0</b> · macOS 15 or later · MacBooks with a notch · signed and notarized</p>
 </header>
 
 <div class="stage-wrap">
@@ -455,11 +455,11 @@
     <div>
       <p class="kicker reveal">Good to know</p>
       <h2 class="reveal">An early preview, said plainly.</h2>
-      <p class="sub reveal">Notchbar is a personal tool that's grown up enough to share. It's signed and notarized by Apple, but it doesn't update itself yet: a new version is a fresh download.</p>
+      <p class="sub reveal">Notchbar is a personal tool that's grown up enough to share. It's signed and notarized by Apple, and it keeps itself up to date.</p>
     </div>
     <ul class="list reveal" style="margin-top:0">
       <li><span class="k">1</span><span><strong>It needs Accessibility.</strong> That's how it sees which items are hidden and opens them. Nothing else is asked for.</span></li>
-      <li><span class="k">2</span><span><strong>It stays on your Mac.</strong> Notchbar makes no network connections. Published files are read from a local folder.</span></li>
+      <li><span class="k">2</span><span><strong>It stays on your Mac.</strong> Published files are read from a local folder. The only connection Notchbar makes is a daily check for a new version.</span></li>
       <li><span class="k">3</span><span><strong>It needs a notch.</strong> The panel lives on the built-in display. On an external display alone, it stays out of the way.</span></li>
       <li><span class="k">4</span><span><strong>Some items can't be opened.</strong> If macOS never draws an item anywhere, a click has nothing to land on, unless its app publishes an action.</span></li>
     </ul>
@@ -470,7 +470,7 @@
   <div class="card reveal">
     <img class="icon" src="img/icon.png" alt="">
     <h2>Put your notch to work.</h2>
-    <p class="sub">Free and open source under the MIT license, signed and notarized by Apple.</p>
+    <p class="sub">Free and open source under the MIT license, signed and notarized by Apple, and it updates itself.</p>
     <div class="cta">
       <a class="btn" href="https://github.com/ten1seven/notchbar-app/releases/latest/download/Notchbar.zip">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
@@ -483,7 +483,7 @@
 </div>
 
 <footer>
-  <span>Notchbar · Version 0.1.0 · Made in Colorado.</span>
+  <span>Notchbar · <span class="version">Version 0.1.0</span> · Made in Colorado.</span>
   <span><a href="https://github.com/ten1seven/notchbar-app/blob/main/LICENSE">MIT license</a> · <a href="https://github.com/ten1seven/notchbar-app">Source on GitHub</a></span>
 </footer>
 
@@ -640,6 +640,12 @@ render();
 if (!reduce) {
   tour = setTimeout(() => { setMode('glance'); tour = setTimeout(() => { setMode('open'); tour = setTimeout(() => setMode('rest'), 3600); }, 2400); }, 1400);
 }
+
+// Show the newest version from the appcast. no-cache: Pages lets browsers reuse it for 10 minutes.
+fetch('appcast.xml', { cache: 'no-cache' }).then(r => r.text()).then(t => {
+  const v = new DOMParser().parseFromString(t, 'application/xml').getElementsByTagName('sparkle:shortVersionString')[0];
+  if (v) document.querySelectorAll('.version').forEach(el => el.textContent = 'Version ' + v.textContent);
+}).catch(() => {});
 
 // Reveal on scroll.
 (() => {

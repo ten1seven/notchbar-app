@@ -1,6 +1,6 @@
 # Notchbar
 
-**[Download](https://github.com/ten1seven/notchbar-app/releases/latest/download/Notchbar.zip)** · [Website](https://ten1seven.github.io/notchbar-app/) · [Publishing guide](PUBLISHING.md) · macOS 15 or later, on a MacBook with a notch. Signed and notarized. An early preview: it doesn't update itself yet.
+**[Download](https://github.com/ten1seven/notchbar-app/releases/latest/download/Notchbar.zip)** · [Website](https://ten1seven.github.io/notchbar-app/) · [Publishing guide](PUBLISHING.md) · macOS 15 or later, on a MacBook with a notch. Signed and notarized, and it updates itself.
 
 When menu bar items don't fit beside a MacBook's notch, macOS stops drawing them. Notchbar turns the notch into a place to find them again, with live readouts, buttons and alerts from apps that publish to it.
 
@@ -25,7 +25,7 @@ These apps publish today: [Menubar Timer](https://github.com/ten1seven/menubar-c
 
 ## Install
 
-Download `Notchbar.zip` from the [latest release](https://github.com/ten1seven/notchbar-app/releases/latest), unzip it, drag Notchbar to Applications and open it. Then allow it under System Settings → Privacy & Security → Accessibility: that is how it reads which items are hidden and opens them. It asks for nothing else and makes no network connections.
+Download `Notchbar.zip` from the [latest release](https://github.com/ten1seven/notchbar-app/releases/latest), unzip it, drag Notchbar to Applications and open it. Then allow it under System Settings → Privacy & Security → Accessibility: that is how it reads which items are hidden and opens them. It asks for nothing else, and its only network connection is a daily check for a new version.
 
 ## Build and install from source
 
@@ -66,13 +66,15 @@ Placement decisions for the items beside the notch are logged:
 scripts/release.sh 0.1.1
 ```
 
-This bumps the version and build number (and commits that), builds for Apple silicon, signs with Developer ID and the hardened runtime, notarizes with the `notarytool-profile` keychain profile, staples, and checks Gatekeeper accepts `build/release/Notchbar.zip`. It prints the remaining steps: tag, push, and `gh release create vX.Y.Z build/release/Notchbar.zip`. Every release uses the same zip name, so the website's `releases/latest/download/Notchbar.zip` link always gets the newest one. `--dry-run` builds, signs and zips the current version without notarizing or touching git.
+This bumps the version and build number (and commits that), builds for Apple silicon, signs with Developer ID and the hardened runtime, notarizes with the `notarytool-profile` keychain profile, staples, checks Gatekeeper, and Sparkle-signs `build/release/Notchbar.zip`. It prints the `edSignature` and `length` for the appcast and the remaining steps: add an `<item>` to `docs/appcast.xml`, commit, tag, `gh release create vX.Y.Z build/release/Notchbar.zip`, then push `main`. Every release uses the same zip name, so the website's `releases/latest/download/Notchbar.zip` link always gets the newest one. `--dry-run` builds, signs and zips the current version without notarizing or touching git.
 
-There is no updater, so the version on the website is typed into `docs/index.html`.
+## Updates
+
+Notchbar updates itself with [Sparkle](https://sparkle-project.org). It checks daily against `docs/appcast.xml`, served by GitHub Pages, and installs only zips signed with the EdDSA key whose public half is `SUPublicEDKey` in `project.yml`. The private key lives in the login keychain under the account `notchbar`; back it up with Sparkle's `generate_keys --account notchbar -x key.txt`, because without it no later update can be signed. When a scheduled check finds an update, the open panel's footer and Settings offer it, since a window could open unseen. Copies run from the project's `build/` folder never update themselves.
 
 ## Website
 
-`docs/` is the GitHub Pages site, served from `main`/`docs`: one `index.html` with a working demo of the notch, and `img/`. `.claude/launch.json` serves it locally on port 4173.
+`docs/` is the GitHub Pages site, served from `main`/`docs`: one `index.html` with a working demo of the notch, `appcast.xml`, and `img/`. The version shown on the page is read from the appcast. `.claude/launch.json` serves it locally on port 4173.
 
 ## Project layout
 
@@ -86,6 +88,7 @@ Notchbar/
   NotchPanelController.swift  The window over the notch, hover and click handling, moments
   DrawerView.swift            The notch shape and its four sizes
   Settings.swift              Settings window and launch at login
+  Updater.swift               Sparkle: the daily check, and offering an update it found
   Snapshot.swift              --snapshot rendering
 scripts/
   install.sh                  Build and install into /Applications

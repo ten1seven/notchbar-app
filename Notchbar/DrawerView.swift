@@ -709,6 +709,7 @@ private struct Chip: View {
 private struct OpenPanel: View {
     let rows: [DrawerRow]
     let model: DrawerModel
+    @ObservedObject private var updater = Updater.shared
 
     private var unit: CGFloat {
         let inner = DrawerModel.openWidth - 28
@@ -763,6 +764,16 @@ private struct OpenPanel: View {
                     ForEach(quiet) { row in Chip(row: row) { model.onActivate(row) } }
                 }
                 Spacer()
+                if let version = updater.availableVersion {
+                    Button("Update to \(version)") {
+                        model.mode = .collapsed
+                        updater.checkForUpdates()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.trailing, 10)
+                }
                 if !model.mutedAlerts.isEmpty {
                     Button("Unmute alerts (\(model.mutedAlerts.count))") { model.mutedAlerts = [] }
                         .buttonStyle(.plain)

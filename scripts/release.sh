@@ -3,10 +3,10 @@
 # Notchbar release pipeline, adapted from Awake's.
 #
 #   preflight → version bump → build → Developer ID sign → zip → notarize → staple → re-zip
-#   → verify (Gatekeeper)
+#   → verify (Gatekeeper) → Sparkle-sign
 #
-# It does NOT create the git tag or the GitHub release: those need release notes. The summary at
-# the end prints the remaining steps. Notchbar has no updater, so there is no appcast.
+# It does NOT touch docs/appcast.xml, the git tag or the GitHub release: those need release notes.
+# The summary at the end prints the appcast values and the remaining steps.
 #
 # Usage:
 #   scripts/release.sh 0.1.1        # full release build (the current version is allowed: no bump)
@@ -18,11 +18,13 @@ cd "$(dirname "$0")/.."
 # ---------------------------------------------------------------- config
 readonly NOTARY_PROFILE="notarytool-profile"
 readonly TEAM="7G49Y875S8"
+readonly SPARKLE_ACCOUNT="notchbar"   # keychain account holding this app's EdDSA key
 readonly SPEC="project.yml"
 readonly DERIVED="build/release-derived"
 readonly APP="build/release/Notchbar.app"
 # One file name for every release, so the site can link to releases/latest/download/<name>.
 readonly ZIP="${PWD}/build/release/Notchbar.zip"
+readonly SPARKLE_BIN="${DERIVED}/SourcePackages/artifacts/sparkle/Sparkle/bin"
 readonly LOG_DIR="build/logs"
 
 step() { printf '\n\033[1;36m▸ %s\033[0m\n' "$*"; }
@@ -110,13 +112,24 @@ ditto "${DERIVED}/Build/Products/Release/Notchbar.app" "$APP"
 ok "Built $(lipo -archs "$APP/Contents/MacOS/Notchbar")"
 
 step "Sign with Developer ID"
-# Hardened runtime and a secure timestamp are required for notarization. Notchbar needs no
-# entitlements: Accessibility is granted by the user, not requested by the binary.
-run sign codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
+# Inside-out, as Sparkle's docs describe for apps outside the sandbox: its helpers, the framework,
+# then the app. Hardened runtime and a secure timestamp are required for notarization. Notchbar
+# needs no entitlements: Accessibility is granted by the user, not requested by the binary.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+SIGN=(codesign --force --options runtime --timestamp --sign "$IDENTITY")
+{
+  "${SIGN[@]}" "$SPARKLE/XPCServices/Installer.xpc"
+  "${SIGN[@]}" --preserve-metadata=entitlements "$SPARKLE/XPCServices/Downloader.xpc"
+  "${SIGN[@]}" "$SPARKLE/Autoupdate"
+  "${SIGN[@]}" "$SPARKLE/Updater.app"
+  "${SIGN[@]}" "$APP/Contents/Frameworks/Sparkle.framework"
+  "${SIGN[@]}" "$APP"
+} >"${LOG_DIR}/sign.log" 2>&1 || { tail -20 "${LOG_DIR}/sign.log" >&2; die "Signing failed"; }
 run codesign-verify codesign --verify --deep --strict --verbose=2 "$APP"
 ok "Signed and verified"
 
-# COPYFILE_DISABLE + --norsrc keep AppleDouble "._" files out of the archive.
+# COPYFILE_DISABLE + --norsrc keep AppleDouble "._" files out, which make Gatekeeper reject an
+# embedded framework even when notarization passes.
 zip_app() {
   rm -f "$ZIP"
   ( cd "$(dirname "$APP")" && COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "$(basename "$APP")" "$ZIP" )
@@ -151,18 +164,27 @@ else
   ok "Gatekeeper: accepted, notarized Developer ID"
 fi
 
+# -------------------------------------------------------- sparkle signature
+step "Sparkle signature"
+SIG_LINE="$("$SPARKLE_BIN/sign_update" --account "$SPARKLE_ACCOUNT" "$ZIP")"
+ok "Signed for Sparkle"
+
 cat <<SUMMARY
 
 $(printf '\033[1;32m━━ Build ready ━━\033[0m')
 
   version   ${VERSION}  (build ${BUILD_NUM})
   zip       ${ZIP}
+  appcast   ${SIG_LINE}
 
 SUMMARY
 if [[ $DRY_RUN -eq 0 ]]; then
   cat <<'NEXT'
 Next:
-  1. git tag vX.Y.Z && git push origin main vX.Y.Z
-  2. gh release create vX.Y.Z build/release/Notchbar.zip --title "vX.Y.Z" --notes "..." --verify-tag
+  1. Add an <item> to docs/appcast.xml with the version, build, edSignature and length above
+  2. git add docs/appcast.xml && git commit -m "Update appcast for vX.Y.Z"
+  3. git tag vX.Y.Z && git push origin vX.Y.Z
+  4. gh release create vX.Y.Z build/release/Notchbar.zip --title "vX.Y.Z" --notes "..." --verify-tag
+  5. git push origin main   (after the release exists, so the appcast never points at a missing zip)
 NEXT
 fi
