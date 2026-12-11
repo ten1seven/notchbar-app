@@ -880,6 +880,8 @@ private struct OpenPanel: View {
                     }
                 }
                 .scrollIndicators(.never)
+                // No rubber-banding when the cards already fit: it only scrolls when there is more.
+                .scrollBounceBehavior(.basedOnSize)
                 // Exactly as tall as its cards; it scrolls only when the screen can't hold them.
                 .frame(height: min(gridHeight, DrawerModel.maxHeight - 170))
             }
