@@ -3,6 +3,24 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.1.4</title>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>0.1.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 10:47:04 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li>Now Playing keeps its sound bars when the far side of the notch has no room: they sit beside the cover.</li>
+          <li>The album cover has a little more room around it.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/notchbar-app/releases/download/v0.1.4/Notchbar.zip"
+        sparkle:edSignature="IrPo8axZbtiAygneTnk9mkOxQTVPXhy30Mt9NI7hi70cWSP8DQ72v3cHuRAnSYVm+1O5X8QWrkQL5YlmZmxhBg=="
+        length="1802048"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.1.3</title>
       <sparkle:version>4</sparkle:version>
       <sparkle:shortVersionString>0.1.3</sparkle:shortVersionString>
