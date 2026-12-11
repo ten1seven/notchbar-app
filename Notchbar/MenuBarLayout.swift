@@ -30,7 +30,7 @@ struct LayoutSnapshot {
 
 /// Reads the menu bar layout through Accessibility.
 ///
-/// macOS 27 findings this relies on (see Spike/spike.swift and ~/Library/Logs/Notchbar/layout.log):
+/// macOS 27 findings this relies on (see Spike/spike.swift):
 /// - Items have no windows of their own. `MenuBarAgent` owns one AXWindow per display, and each
 ///   placed item is an AXGroup whose frame is in that display's coordinates.
 /// - The *active* display's window holds anonymous AXButtons. Every *other* display's window holds
@@ -162,12 +162,6 @@ enum MenuBarLayout {
                         icon: k.icon, frame: clickFrames[pid])
             }
 
-        var log = ["notchScreen=\(notchScreen) notchRightX=\(Int(notchRightX)) cutoff=\(Int(cutoff))",
-                   "visible=\(visible.compactMap { running[$0]?.localizedName }.sorted())",
-                   "hidden=\(snap.hidden.map { "\($0.appName) [\($0.label)] click=\($0.frame.map { "\(Int($0.midX))" } ?? "none")" })",
-                   "-- agent tree"]
-        DebugLog.describe(agentEl, depth: 0, max: 5, into: &log)
-        DebugLog.record(log)
         return snap
     }
 

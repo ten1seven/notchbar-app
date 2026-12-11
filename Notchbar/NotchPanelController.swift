@@ -128,8 +128,6 @@ final class NotchPanelController {
                 guard let self else { return }
                 self.model.snapshot = snapshot
                 self.refreshing = false
-                DebugLog.record(self.model.rows.map { "\($0.id) | \($0.name) | \($0.text) | \($0.detail ?? "-") | click=\($0.action?.absoluteString ?? ($0.item != nil ? "item" : "none"))" },
-                                channel: "rows")
             }
         }
     }

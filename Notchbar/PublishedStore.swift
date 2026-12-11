@@ -1,3 +1,4 @@
+import os
 import Foundation
 import CoreServices
 
@@ -23,6 +24,8 @@ final class PublishedStore {
 
     /// Called on the main queue whenever the folder's contents change.
     var onChange: ([PublishedItem]) -> Void = { _ in }
+    /// Why a file was ignored, for whoever is writing a publisher. Shows in Console under "published".
+    private static let log = Logger(subsystem: "com.jeremyfields.Notchbar", category: "published")
     private var stream: FSEventStreamRef?
 
     private struct File: Decodable {
@@ -72,12 +75,11 @@ final class PublishedStore {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         let urls = (try? fm.contentsOfDirectory(at: Self.directory, includingPropertiesForKeys: keys)) ?? []
         var items: [PublishedItem] = []
-        var problems: [String] = []
         for url in urls.filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             let values = try? url.resourceValues(forKeys: Set(keys))
             // These are one-line status files; anything large is a mistake.
             guard (values?.fileSize ?? 0) <= 64 * 1024 else {
-                problems.append("\(url.lastPathComponent): larger than 64 KB, ignored")
+                Self.log.warning("\(url.lastPathComponent, privacy: .public): larger than 64 KB, ignored")
                 continue
             }
             do {
@@ -88,10 +90,9 @@ final class PublishedStore {
                                            detail: file.detail, action: Self.actionURL(file.action),
                                            expires: file.ttl.map { modified.addingTimeInterval($0) }))
             } catch {
-                problems.append("\(url.lastPathComponent): \(error.localizedDescription)")
+                Self.log.warning("\(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
-        DebugLog.record(["published files: \(items.map(\.name))"] + problems, channel: "published")
         return items
     }
 }
