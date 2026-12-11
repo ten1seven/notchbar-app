@@ -110,7 +110,8 @@ enum Snapshot {
         // Tall enough that a full grid is drawn without scrolling, as on a real display.
         DrawerModel.maxHeight = 940
         for (mode, name) in [(PanelMode.collapsed, "rest"), (.glance, "glance"), (.open, "open"),
-                             (.collapsed, "rest-roomy"), (.collapsed, "rest-shared"), (.moment, "moment")] {
+                             (.collapsed, "rest-roomy"), (.glance, "glance-roomy"), (.open, "open-roomy"),
+                             (.collapsed, "rest-shared"), (.glance, "glance-shared"), (.moment, "moment")] {
             if mode == .moment {
                 model.moment = model.published.lazy.compactMap(model.moment(for:)).first
                 if model.moment == nil { continue }
@@ -144,7 +145,7 @@ enum Snapshot {
         // The shape alone at points along its way out, stacked, to check it in motion.
         let frames = VStack(spacing: 0) {
             ForEach([0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1], id: \.self) { step in
-                NotchShape(notch: model.notchSize, bodyWidth: 630, bodyHeight: 48, progress: step).fill(.black)
+                NotchShape(notch: model.notchSize, bodyWidth: 630, bodyHeight: 48, progress: step, earLeft: 33, earRight: 60).fill(.black)
                     .frame(width: DrawerModel.panelWidth, height: 96, alignment: .top)
             }
         }

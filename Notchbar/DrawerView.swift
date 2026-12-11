@@ -401,25 +401,33 @@ struct NotchShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         let height = max(bodyHeight, 0) * Self.ease(progress, from: 0, to: 0.6)
-        let half = max(bodyWidth - notch.width, 0) / 2 * Self.ease(progress, from: 0.25, to: 1)
+        let widen = Self.ease(progress, from: 0.25, to: 1)
+        let full = max(bodyWidth - notch.width, 0) / 2
         let left = rect.midX - notch.width / 2, right = rect.midX + notch.width / 2
         let shoulder = rect.minY + notch.height
-        var path = Path(roundedRect: CGRect(x: left - max(earLeft, 0), y: rect.minY,
-                                            width: notch.width + max(earLeft, 0) + max(earRight, 0),
+        let earLeft = max(earLeft, 0), earRight = max(earRight, 0)
+        // The stub: the notch and whatever rests beside it. It stays as it is while the shape opens,
+        // and the part below grows out of its full width, not out of the bare notch.
+        var path = Path(roundedRect: CGRect(x: left - earLeft, y: rect.minY, width: notch.width + earLeft + earRight,
                                             height: notch.height + height),
                         cornerRadii: RectangleCornerRadii(bottomLeading: 14, bottomTrailing: 14), style: .continuous)
-        guard half > 0.25 else { return path }
-        // The part below the menu bar. Its corners grow with it, so it swells out of the notch's sides
-        // instead of appearing as a second box.
-        let top = min(18, half * 0.6, height / 2), bottom = min(14 + 4 * min(half / 18, 1), height / 2)
-        path = path.union(Path(roundedRect: CGRect(x: left - half, y: shoulder, width: notch.width + half * 2, height: height),
-                               cornerRadii: RectangleCornerRadii(topLeading: top, bottomLeading: bottom,
-                                                                 bottomTrailing: bottom, topTrailing: top),
+        // How far the part below reaches past the stub on each side.
+        let past = [max(full - earLeft, 0) * widen, max(full - earRight, 0) * widen]
+        guard max(past[0], past[1]) > 0.25 else { return path }
+        // Its corners grow with it, so it swells out of the stub's sides instead of appearing as a
+        // second box.
+        func top(_ past: CGFloat) -> CGFloat { min(18, past * 0.6, height / 2) }
+        func bottom(_ past: CGFloat) -> CGFloat { min(14 + 4 * min(past / 18, 1), height / 2) }
+        let body = CGRect(x: left - earLeft - past[0], y: shoulder,
+                          width: notch.width + earLeft + earRight + past[0] + past[1], height: height)
+        path = path.union(Path(roundedRect: body,
+                               cornerRadii: RectangleCornerRadii(topLeading: top(past[0]), bottomLeading: bottom(past[0]),
+                                                                 bottomTrailing: bottom(past[1]), topTrailing: top(past[1])),
                                style: .continuous))
-        // Where the notch's side meets the popout's top edge, a concave curve joins them, so the
-        // outline runs from one into the other without a hard inside corner.
-        let fillet = min(10, half * 0.4, height / 2)
-        for (x, direction) in [(left, -1.0), (right, 1.0)] {
+        // Where the stub's side meets the top edge of the part below, a concave curve joins them, so
+        // the outline runs from one into the other without a hard inside corner.
+        for (x, direction, past) in [(left - earLeft, -1.0, past[0]), (right + earRight, 1.0, past[1])] where past > 0.25 {
+            let fillet = min(10, past * 0.4, height / 2)
             var patch = Path()
             patch.move(to: CGPoint(x: x, y: shoulder - fillet))
             patch.addLine(to: CGPoint(x: x - direction, y: shoulder + 1))
@@ -461,15 +469,13 @@ struct DrawerView: View {
         var bars = false
     }
 
-    /// The items to show beside the notch right now, by side, nearest the notch first: only while
-    /// closed, and only where the menu bar has room. The newest goes first: a side that fits its
+    /// The items to show beside the notch right now, by side, nearest the notch first, wherever the
+    /// menu bar has room. They stay put while the strip or panel is out: it grows from beneath them. The newest goes first: a side that fits its
     /// glyph and readout beats one that fits the glyph alone, and between equals it goes right,
     /// where the room depends on the menu bar's items and seldom changes, while the room on the
     /// left changes with every switch of app. The one before it gets the other side. When that
     /// side has no room even for a glyph, it sits outside the first one, if there is room for both.
     private var resting: [Bool: [Placed]] {
-        // `shownMode` only returns to collapsed once the panel has finished folding into the notch.
-        guard model.mode == .collapsed, shownMode == .collapsed else { return [:] }
         let free = [true: model.snapshot.freeLeftOfNotch ?? 0, false: model.snapshot.freeRightOfNotch ?? 0]
         var placed: [Bool: [Placed]] = [true: [], false: []]
         for (index, row) in model.restingRows.enumerated() {

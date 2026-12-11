@@ -34,7 +34,7 @@ such as `nordic.json`.
 | `tint` | no | Colour of the bar and of the glyph: a system colour name (`red`, `orange`, `yellow`, `green`, `mint`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `pink`, `gray`) or `#RRGGBB`. |
 | `symbol` | no | An SF Symbol name, such as `timer` or `eye.fill`, drawn in place of the app's icon. An unknown name is ignored. |
 | `icon` | no | A single-colour image, base64-encoded (PNG or PDF, 16 KB at most), used when `symbol` is absent or unknown. Only its transparency matters: it is drawn as a template. |
-| `live` | no | `true` asks for the item to sit beside the notch while the panel is closed. See "Beside the notch". |
+| `live` | no | `true` asks for the item to sit beside the notch. It stays there while the strip or panel is out. See "Beside the notch". |
 | `endsAt` | no | A time to count down to, in Unix seconds. Notchbar shows the time left in place of `text` and updates it every second. |
 | `startedAt` | no | A time to count up from, in Unix seconds, shown as hours and minutes. Ignored when `endsAt` is given. |
 | `duration` | no | With `endsAt`, the countdown's full length in seconds, which gives it a progress bar. |
