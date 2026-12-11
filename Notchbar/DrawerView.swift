@@ -345,21 +345,29 @@ private struct SoundBars: View {
     let color: Color
     private static let count = 4
 
+    private func bars(at t: TimeInterval) -> some View {
+        HStack(alignment: .center, spacing: 2) {
+            ForEach(0..<Self.count, id: \.self) { index in
+                // Two sines at unrelated speeds per bar, so the pattern doesn't visibly repeat.
+                let a = sin(t * (5.1 + Double(index) * 1.7) + Double(index) * 1.3)
+                let b = sin(t * (2.3 + Double(index) * 0.9) + Double(index) * 2.1)
+                let level = 0.25 + 0.75 * abs(a * 0.6 + b * 0.4)
+                Capsule().frame(width: 2, height: 3 + 9 * level)
+            }
+        }
+        .frame(width: CGFloat(Self.count) * 4 - 2, height: 12)
+    }
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 24)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(0..<Self.count, id: \.self) { index in
-                    // Two sines at unrelated speeds per bar, so the pattern doesn't visibly repeat.
-                    let a = sin(t * (5.1 + Double(index) * 1.7) + Double(index) * 1.3)
-                    let b = sin(t * (2.3 + Double(index) * 0.9) + Double(index) * 2.1)
-                    let level = 0.25 + 0.75 * abs(a * 0.6 + b * 0.4)
-                    // White at the top of every bar, whatever its height, so a dim colour still reads.
-                    Capsule().fill(LinearGradient(colors: [.white, color], startPoint: .top, endPoint: .bottom))
-                        .frame(width: 2, height: 3 + 9 * level)
-                }
+            bars(at: t)
+            // One sweep across the group, white to the colour, so a dim colour still reads.
+            // Drawn as a mask: a style on the bars themselves would restart in every bar.
+            .foregroundStyle(.clear)
+            .overlay {
+                LinearGradient(colors: [.white, color], startPoint: .leading, endPoint: .trailing).mask { bars(at: t) }
             }
-            .frame(width: CGFloat(Self.count) * 4 - 2, height: 12)
         }
         .accessibilityHidden(true)
     }
