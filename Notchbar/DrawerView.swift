@@ -298,6 +298,10 @@ private struct RestingItem: View {
 
     /// Glyph plus the padding below.
     static let compactWidth: CGFloat = 14 + 4 + 11
+    /// The sound bars are slighter than a glyph, so they are packed tighter and may sit closer to
+    /// the menu bar's next item: they fit where an item would not.
+    static let barsWidth: CGFloat = 14 + 4 + 6
+    static let barsMargin: CGFloat = 6
 
     var body: some View {
         HStack(spacing: 5) {
@@ -317,8 +321,8 @@ private struct RestingItem: View {
         }
         .foregroundStyle(.white)
         // The wider padding faces away from the notch.
-        .padding(.leading, onLeft ? 11 : 4)
-        .padding(.trailing, onLeft ? 4 : 11)
+        .padding(.leading, onLeft ? (barsOnly ? 6 : 11) : 4)
+        .padding(.trailing, onLeft ? 4 : (barsOnly ? 6 : 11))
         .frame(height: height)
         .fixedSize()
         .accessibilityElement(children: .ignore)
@@ -481,11 +485,10 @@ struct DrawerView: View {
         }
         // Music that is playing fills the far side of the notch with its sound bars, but only when
         // nothing else wants that side: they are the first thing to give way.
-        for onLeft in [false, true] where placed[onLeft]!.count == 1 && placed[!onLeft]!.isEmpty {
-            let item = placed[onLeft]![0]
-            if item.row.media?.playing == true,
-               RestingItem.compactWidth + DrawerModel.restingMargin <= free[!onLeft]! {
-                placed[!onLeft]!.append(Placed(row: item.row, width: RestingItem.compactWidth, compact: true, bars: true))
+        for onLeft in [false, true] where placed[!onLeft]!.isEmpty {
+            if let item = placed[onLeft]!.first(where: { $0.row.media?.playing == true }),
+               RestingItem.barsWidth + RestingItem.barsMargin <= free[!onLeft]! {
+                placed[!onLeft]!.append(Placed(row: item.row, width: RestingItem.barsWidth, compact: true, bars: true))
             }
         }
         return placed
