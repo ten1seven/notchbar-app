@@ -3,6 +3,23 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.1.6</title>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>0.1.6</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 11:00:55 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li>Now Playing's sound bars stay beside the album cover, whatever else is live across the notch.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/notchbar-app/releases/download/v0.1.6/Notchbar.zip"
+        sparkle:edSignature="FZOSMLU+LQ5BKRk7JuAOI2zrzftoWzBYM6ThwYuHnkKuHstbkzfAkVu7Ghb15APns/lxKPgRLHDRQb6w9XfECg=="
+        length="1800686"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.1.5</title>
       <sparkle:version>6</sparkle:version>
       <sparkle:shortVersionString>0.1.5</sparkle:shortVersionString>
