@@ -1,5 +1,5 @@
 import os
-import Foundation
+import AppKit
 import CoreServices
 
 /// Data an app or script has published for the notch panel. See PUBLISHING.md for the file format.
@@ -18,8 +18,18 @@ struct PublishedItem {
     let tint: String?
     /// Up to two buttons shown on the item's card.
     let buttons: [PublishedButton]
+    /// A single-colour mark drawn in place of the app's icon.
+    let glyph: Glyph?
     /// After this the item is ignored, so a publisher that died doesn't leave stale data on show.
     let expires: Date?
+}
+
+/// A publisher's own mark: the one it shows in the menu bar, usually.
+enum Glyph {
+    /// An SF Symbol name.
+    case symbol(String)
+    /// A template image: only its alpha is used, and it is drawn in the item's tint.
+    case image(NSImage)
 }
 
 struct PublishedButton: Identifiable {
@@ -48,6 +58,8 @@ final class PublishedStore {
         let action: String?
         let progress: Double?
         let tint: String?
+        let symbol: String?
+        let icon: String?
         let actions: [Button]?
         let ttl: Double?
 
@@ -63,6 +75,24 @@ final class PublishedStore {
         guard let string, let url = URL(string: string), let scheme = url.scheme?.lowercased(),
               scheme != "file" else { return nil }
         return url
+    }
+
+    /// `symbol` if it names a real SF Symbol, else `icon` if it is a small base64 image. Anything
+    /// else gives nil, and the app's own icon is used.
+    private static func glyph(symbol: String?, icon: String?, file: String) -> Glyph? {
+        if let symbol {
+            if NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil { return .symbol(symbol) }
+            log.warning("\(file, privacy: .public): no SF Symbol named \(symbol, privacy: .public)")
+        }
+        guard let icon else { return nil }
+        // A menu bar glyph is a few hundred bytes. The cap keeps photos out.
+        guard let data = Data(base64Encoded: icon), data.count <= 16 * 1024, let image = NSImage(data: data),
+              image.size.width > 0, image.size.height > 0 else {
+            log.warning("\(file, privacy: .public): icon isn't a base64 image of 16 KB or less, ignored")
+            return nil
+        }
+        image.isTemplate = true
+        return .image(image)
     }
 
     init() {
@@ -112,6 +142,8 @@ final class PublishedStore {
                                            buttons: (file.actions ?? []).prefix(2).compactMap { button in
                                                Self.actionURL(button.url).map { PublishedButton(title: button.title, url: $0) }
                                            },
+                                           glyph: Self.glyph(symbol: file.symbol, icon: file.icon,
+                                                             file: url.lastPathComponent),
                                            expires: file.ttl.map { modified.addingTimeInterval($0) }))
             } catch {
                 Self.log.warning("\(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")

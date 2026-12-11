@@ -14,6 +14,8 @@ struct DrawerRow: Identifiable {
     var progress: Double?
     var tint: Color?
     var buttons: [PublishedButton] = []
+    /// The publisher's own mark, drawn in place of `icon`.
+    var glyph: Glyph?
 
     var isClickable: Bool { item != nil || action != nil }
     /// Something to read, so it gets a chip with text and a card. Icon-only items go in the dock.
@@ -83,7 +85,7 @@ final class DrawerModel: ObservableObject {
                             published p: PublishedItem?) -> DrawerRow {
         DrawerRow(id: id, name: name, icon: icon, text: text, detail: p?.detail, item: item, action: p?.action,
                   progress: p?.progress ?? percent(in: text), tint: p?.tint.flatMap(Color.init(named:)),
-                  buttons: p?.buttons ?? [])
+                  buttons: p?.buttons ?? [], glyph: p?.glyph)
     }
 
     /// A readout like "82%" or "Session 45%" is a gauge even if the publisher didn't say so.
@@ -533,10 +535,21 @@ private struct RowIcon: View {
 
     var body: some View {
         Group {
-            if let icon = row.icon {
-                Image(nsImage: icon).resizable()
-            } else {
-                Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(row.tint ?? secondary)
+            switch row.glyph {
+            case .symbol(let name):
+                Image(systemName: name).resizable().scaledToFit().fontWeight(.semibold).foregroundStyle(row.tint ?? .white)
+            case .image(let image):
+                Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
+                    .foregroundStyle(row.tint ?? .white)
+            case nil:
+                if let icon = row.icon {
+                    // An item with nothing to read is background: its app icon is drawn quietly, so
+                    // it doesn't compete with the glyphs of items that have something to say.
+                    Image(nsImage: icon).resizable().saturation(row.isLive ? 1 : 0).opacity(row.isLive ? 1 : 0.7)
+                } else {
+                    Image(systemName: "dot.radiowaves.left.and.right").resizable().scaledToFit()
+                        .foregroundStyle(row.tint ?? secondary)
+                }
             }
         }
         .frame(width: size, height: size)

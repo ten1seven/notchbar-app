@@ -31,7 +31,9 @@ such as `nordic.json`.
 | `title` | no | Row name, for publishers with no app behind them. Defaults to the app's name, then the file name. |
 | `action` | no | A URL opened when the item is clicked, such as `myapp://open`. See below. |
 | `progress` | no | A number from 0 to 1, drawn as a bar on the item's card. Without it, a readout containing a percentage ("82%") gets a bar anyway. |
-| `tint` | no | Colour of the bar: a system colour name (`red`, `orange`, `yellow`, `green`, `mint`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `pink`, `gray`) or `#RRGGBB`. |
+| `tint` | no | Colour of the bar and of the glyph: a system colour name (`red`, `orange`, `yellow`, `green`, `mint`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `pink`, `gray`) or `#RRGGBB`. |
+| `symbol` | no | An SF Symbol name, such as `timer` or `eye.fill`, drawn in place of the app's icon. An unknown name is ignored. |
+| `icon` | no | A single-colour image, base64-encoded (PNG or PDF, 16 KB at most), used when `symbol` is absent or unknown. Only its transparency matters: it is drawn as a template. |
 | `actions` | no | Up to two buttons on the card, each `{"title": "Pause", "url": "myapp://pause"}`. |
 | `ttl` | no | Seconds after the file's last modification at which the data is ignored. |
 
@@ -41,6 +43,13 @@ Hovering the notch shows one row of chips: each item's icon and `text`. Clicking
 chevron opens a grid with a card per item: `text` large, then the bar, then `detail`. A readout of
 up to eight characters gets a narrow card with two lines of `detail`; a longer one, or one with
 buttons, gets a wide card with one line. Items with no readout appear as icons only.
+
+### Glyphs
+
+By default an item shows its app's icon, which is hard to tell apart at 16 points. Publish `symbol`
+or `icon` to show a single-colour mark instead, ideally the one your menu bar item already uses, so
+the item reads as the same thing moved. The mark is drawn in `tint`, or white without one, and can
+change with your data: an open or closed eye, a filled or empty timer.
 
 - **`bundleId` matches a hidden menu bar item:** the published `text` replaces the readout Notchbar
   would otherwise read through Accessibility, and `detail` is added. Clicking the row still opens
