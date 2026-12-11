@@ -61,7 +61,14 @@ private struct SettingsView: View {
                     note("Your next event, a countdown beside the notch in its last 15 minutes, and a nudge with a Join button as it starts.")
                 }
                 Toggle("Now Playing", isOn: Binding(get: { nowPlaying.isEnabled }, set: nowPlaying.setEnabled))
-                note("The track in Music or Spotify, with play, pause and skip. It appears the next time the player changes track or is paused or resumed.")
+                if nowPlaying.isEnabled && !nowPlaying.refused.isEmpty {
+                    note("Notchbar isn't allowed to ask \(nowPlaying.refused.joined(separator: " or ")) for the cover and position, so it shows the track without them.")
+                    Button("Open Automation Privacy Settings") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
+                    }
+                } else {
+                    note("The track in Music or Spotify, with its cover and play, pause and skip. macOS asks once per player whether Notchbar may ask it for the cover.")
+                }
             }
             Section("Accessibility") {
                 LabeledContent("Reading the menu bar", value: trusted ? "Allowed" : "Not allowed")

@@ -28,6 +28,8 @@ struct DrawerRow: Identifiable {
     var restingClock: Clock?
     /// Today's remaining events, when this is the Calendar widget.
     var agenda: [CalendarEvent]?
+    /// The track, when this is the Now Playing widget.
+    var media: MediaInfo?
 
     private static func time(_ clock: Clock, at now: Date) -> String {
         let seconds: Int = switch clock {
@@ -64,7 +66,7 @@ struct DrawerRow: Identifiable {
     var isLive: Bool { !text.isEmpty }
     /// Grid columns the card takes, out of `DrawerModel.columns`.
     /// A short readout ("82%", "On") fits a narrow card; a sentence or buttons need a wide one.
-    var span: Int { agenda != nil || !buttons.isEmpty || text.count > 8 ? 2 : 1 }
+    var span: Int { agenda != nil || media != nil || !buttons.isEmpty || text.count > 8 ? 2 : 1 }
 }
 
 /// How far the notch has opened.
@@ -166,7 +168,7 @@ final class DrawerModel: ObservableObject {
         DrawerRow(id: id, name: name, icon: icon, text: text, detail: p?.detail, item: item, action: p?.action,
                   progress: p?.progress ?? percent(in: text), tint: p?.tint.flatMap(Color.init(named:)),
                   buttons: p?.buttons ?? [], glyph: p?.glyph, showsAtRest: p?.live ?? false, clock: p?.clock,
-                  source: p?.name, restingText: p?.liveText, restingClock: p?.liveClock, agenda: p?.agenda)
+                  source: p?.name, restingText: p?.liveText, restingClock: p?.liveClock, agenda: p?.agenda, media: p?.media)
     }
 
     /// Room kept clear between a resting item and whatever the menu bar has next to it.
@@ -855,21 +857,7 @@ private struct Card: View {
                 Text(row.name).font(.system(size: 11, weight: .medium)).foregroundStyle(secondary).lineLimit(1)
                 Spacer(minLength: 4)
                 ForEach(row.buttons) { button in
-                    Button { if let url = button.url { model.onOpenURL(url) } } label: {
-                        if let symbol = button.symbol {
-                            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 12)
-                        } else {
-                            Text(button.title)
-                        }
-                    }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .semibold))
-                        .padding(.horizontal, 8)
-                        .frame(height: 22)
-                        .contentShape(Rectangle())
-                        .help(button.symbol == nil ? "" : button.title)
-                        .accessibilityLabel(button.title)
-                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    CardButton(button: button, model: model)
                 }
             }
             .frame(height: 22)
@@ -897,7 +885,13 @@ private struct Card: View {
 
     var body: some View {
         Group {
-            if let agenda = row.agenda { Agenda(events: agenda, model: model) } else { standard }
+            if let agenda = row.agenda {
+                Agenda(events: agenda, model: model)
+            } else if let media = row.media {
+                MediaCard(row: row, media: media, model: model)
+            } else {
+                standard
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -914,6 +908,82 @@ private struct Card: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(row.name), \(row.text)")
         .accessibilityAddTraits(row.isClickable ? .isButton : [])
+    }
+}
+
+/// A button in a card's corner: a word, or a symbol for a control such as play.
+private struct CardButton: View {
+    let button: PublishedButton
+    let model: DrawerModel
+
+    var body: some View {
+        Button { if let url = button.url { model.onOpenURL(url) } } label: {
+            Group {
+                if let symbol = button.symbol {
+                    Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 12)
+                } else {
+                    Text(button.title)
+                }
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .padding(.horizontal, 8)
+            .frame(height: 22)
+            .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(button.symbol == nil ? "" : button.title)
+        .accessibilityLabel(button.title)
+    }
+}
+
+/// The Now Playing widget's card: the cover, then the track, its controls and how far through it is.
+private struct MediaCard: View {
+    let row: DrawerRow
+    let media: MediaInfo
+    let model: DrawerModel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                if let cover = media.artwork {
+                    Image(nsImage: cover).resizable().scaledToFill()
+                } else {
+                    ZStack {
+                        Color.white.opacity(0.08)
+                        Image(systemName: "music.note").font(.system(size: 26, weight: .semibold))
+                            .foregroundStyle(row.tint ?? .white)
+                    }
+                }
+            }
+            .frame(width: 76, height: 76)
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(row.name).font(.system(size: 11, weight: .medium)).foregroundStyle(secondary).lineLimit(1)
+                    Spacer(minLength: 4)
+                    ForEach(row.buttons) { button in CardButton(button: button, model: model) }
+                }
+                .frame(height: 22)
+                Text(media.title).font(.system(size: 15, weight: .bold)).lineLimit(1)
+                Text([media.artist, media.album].compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 11)).foregroundStyle(secondary).lineLimit(1)
+                Spacer(minLength: 0)
+                if media.progress(at: .now) != nil {
+                    TimelineView(.periodic(from: .now, by: media.playing ? 1 : 3600)) { context in
+                        Capsule().fill(.white.opacity(0.18)).frame(height: 4).overlay(alignment: .leading) {
+                            GeometryReader { geometry in
+                                Capsule().fill(.white.opacity(0.85))
+                                    .frame(width: geometry.size.width * (media.progress(at: context.date) ?? 0))
+                            }
+                        }
+                    }
+                    .padding(.bottom, 4)
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
     }
 }
 
@@ -1024,6 +1094,10 @@ private struct RowIcon: View {
                     .foregroundStyle(row.tint ?? .white)
             case .date:
                 TimelineView(.everyMinute) { context in DateTile(date: context.date, size: size) }
+            case .picture(let image):
+                Image(nsImage: image).resizable().scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
             case nil:
                 if let icon = row.icon {
                     // An item with nothing to read is background: its app icon is drawn quietly, so

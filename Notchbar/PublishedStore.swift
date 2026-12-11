@@ -33,6 +33,8 @@ struct PublishedItem {
     let expires: Date?
     /// Today's remaining events, from the Calendar widget. Its card is drawn as an agenda.
     var agenda: [CalendarEvent]? = nil
+    /// The track, from the Now Playing widget. Its card is drawn with the cover.
+    var media: MediaInfo? = nil
 }
 
 /// A readout Notchbar keeps current itself, so a publisher needn't rewrite its file every second.
@@ -50,6 +52,8 @@ enum Glyph {
     case image(NSImage)
     /// Today's date as a small calendar tile, in full colour.
     case date
+    /// A picture drawn as it is, with rounded corners: an album cover.
+    case picture(NSImage)
 }
 
 /// A moment: one line, and up to two buttons, that Notchbar opens by itself to show.

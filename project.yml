@@ -28,6 +28,7 @@ targets:
         SUPublicEDKey: yiIposrMaKojOLVoGma7J+zHW9DXy6Lp3K4DgmEvjbE=
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
+        NSAppleEventsUsageDescription: Notchbar asks the player for the cover and position of the track it is playing, when the Now Playing widget is on.
         NSCalendarsFullAccessUsageDescription: Notchbar shows your next event in the notch when the Calendar widget is on.
     settings:
       base:

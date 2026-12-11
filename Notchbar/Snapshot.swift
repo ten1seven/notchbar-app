@@ -51,9 +51,17 @@ enum Snapshot {
         }
         // `--now-playing-sample` adds the Now Playing widget with a made-up track.
         if arguments.contains("--now-playing-sample") {
-            model.published.append(NowPlayingWidget.item(for: .init(
-                player: NowPlayingWidget.Player.all[0], title: "Blue in Green", artist: "Miles Davis",
-                album: "Kind of Blue", playing: true)))
+            // A stand-in cover: a two-colour gradient.
+            let cover = NSImage(size: NSSize(width: 160, height: 160), flipped: false) { rect in
+                NSGradient(starting: NSColor(red: 0.10, green: 0.28, blue: 0.62, alpha: 1),
+                           ending: NSColor(red: 0.36, green: 0.72, blue: 0.86, alpha: 1))?.draw(in: rect, angle: 60)
+                return true
+            }
+            var info = MediaInfo(title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", playing: true)
+            info.artwork = arguments.contains("--no-cover") ? nil : cover
+            info.position = 96
+            info.duration = 337
+            model.published.append(NowPlayingWidget.item(for: .init(player: NowPlayingWidget.Player.all[0], info: info)))
         }
         // What the layout pass found, for reading alongside the pictures.
         let facts = """
