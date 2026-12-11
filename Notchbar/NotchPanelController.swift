@@ -44,7 +44,13 @@ final class NotchPanelController {
             self?.collapse()
             NSWorkspace.shared.open(url)
         }
-        published.onChange = { [weak self] items in self?.model.published = items }
+        published.onChange = { [weak self] items in
+            self?.model.published = items
+            // An app that just published has often just resized its menu bar item too. Re-read
+            // the bar now, and again once it has settled.
+            self?.refresh()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.refresh() }
+        }
         model.published = published.load()
         // The space beside the notch depends on the front app's menus.
         NSWorkspace.shared.notificationCenter.addObserver(

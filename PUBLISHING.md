@@ -55,7 +55,7 @@ is closed: its glyph and readout, as an extension of the notch itself. Set it on
 happening, such as a running timer, and clear it when that ends.
 
 - One item is shown at a time: the first, in menu bar order, that asks.
-- It goes on whichever side has room, the right first. The right belongs to menu bar items and the
+- It goes on whichever side has room, the left first, and stays on that side while it fits. The right belongs to menu bar items and the
   left to the front app's menus, so the room changes as apps and items do.
 - If the glyph and readout don't fit on either side, the glyph alone is shown. If that doesn't fit
   either, nothing is.
@@ -68,6 +68,11 @@ itself (`endsAt` or `startedAt`) and let Notchbar do the counting. Keep `text` a
 reader that doesn't know these fields. Rewrite the file only when the timer changes.
 
 ### Glyphs
+
+Publish a glyph all the time, not only while there is something to report. An app with nothing to
+show can publish an empty `text` with its `symbol` or `icon`: Notchbar then draws that glyph for
+the item, where removing the file would make it fall back to the app's icon and change the
+item's look each time its state changes.
 
 By default an item shows its app's icon, which is hard to tell apart at 16 points. Publish `symbol`
 or `icon` to show a single-colour mark instead, ideally the one your menu bar item already uses, so

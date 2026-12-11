@@ -112,7 +112,9 @@ enum MenuBarLayout {
         }
         // The front app's menus fill the bar from the left. Their frames are on whichever display is
         // active, but the menus sit at the same distance from the left edge on every display.
-        if let front = NSWorkspace.shared.frontmostApplication {
+        // `menuBarOwningApplication`, not the frontmost app: a menu bar app showing its popover is
+        // frontmost, but the menus drawn are still the previous app's.
+        if let front = NSWorkspace.shared.menuBarOwningApplication {
             let el = AXUIElementCreateApplication(front.processIdentifier)
             AXUIElementSetMessagingTimeout(el, 0.5)
             var display = CGDirectDisplayID(), count: UInt32 = 0

@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 
 /// One entry in the panel: a hidden menu bar item, a published item, or both merged.
@@ -318,20 +319,30 @@ struct DrawerView: View {
     @State private var restingContentWidth: CGFloat = 0
 
     /// The item to show beside the notch right now, and on which side: only while closed, and only
-    /// where the menu bar has room. The right is tried first; it belongs to menu bar items, which
-    /// usually leave a gap there, where the left belongs to the front app's menus.
+    /// where the menu bar has room. The left is tried first: macOS packs menu bar items up against
+    /// the notch's right edge, so the right rarely has room and loses it whenever an item grows.
+    /// Once shown, the item stays on its side for as long as it fits there in any form, so it
+    /// doesn't jump across the notch when the bar shifts.
     ///
     /// When neither side fits the glyph and readout, the glyph alone is tried, so a crowded bar
     /// still shows that something is running.
     private var resting: (row: DrawerRow, onLeft: Bool, width: CGFloat)? {
-        guard model.mode == .collapsed, restingContentWidth > 0, let row = model.restingRow else { return nil }
+        // `shownMode` only returns to collapsed once the panel has finished folding into the notch.
+        guard model.mode == .collapsed, shownMode == .collapsed, restingContentWidth > 0,
+              let row = model.restingRow else { return nil }
         let right = model.snapshot.freeRightOfNotch ?? 0, left = model.snapshot.freeLeftOfNotch ?? 0
-        for width in [restingContentWidth, RestingItem.compactWidth] {
-            let needed = width + DrawerModel.restingMargin
-            if needed <= right { return (row, false, width) }
-            if needed <= left { return (row, true, width) }
+        let widths = [restingContentWidth, RestingItem.compactWidth]
+        func fit(onLeft: Bool) -> CGFloat? {
+            widths.first { $0 + DrawerModel.restingMargin <= (onLeft ? left : right) }
         }
-        return nil
+        // Shown already: it keeps its side or hides. It never crosses the notch.
+        if model.restingWidth > 0 {
+            return fit(onLeft: model.restingOnLeft).map { (row, model.restingOnLeft, $0) }
+        }
+        // The right is used only when the left is known to be too small, not when it's unknown.
+        guard model.snapshot.freeLeftOfNotch != nil else { return nil }
+        if let width = fit(onLeft: true) { return (row, true, width) }
+        return fit(onLeft: false).map { (row, false, $0) }
     }
 
     var body: some View {
@@ -345,7 +356,8 @@ struct DrawerView: View {
             NotchShape(notch: model.notchSize, bodyWidth: bodySize.width, bodyHeight: bodySize.height,
                        progress: progress, ear: ear, earOnLeft: onLeft)
                 .fill(.black)
-                .animation(.spring(response: 0.36, dampingFraction: 0.86), value: ear)
+                // Growing starts at once; shrinking waits a beat for the item to clear.
+                .animation(.spring(response: 0.36, dampingFraction: 0.86).delay(ear == 0 ? 0.1 : 0), value: ear)
             // Laid out whenever an item wants the spot, so it can be measured before it is shown.
             if let candidate = model.restingRow {
                 RestingItem(row: candidate, onLeft: onLeft, compact: false, height: model.notchSize.height)
@@ -353,7 +365,9 @@ struct DrawerView: View {
                     .hidden()
                 RestingItem(row: candidate, onLeft: onLeft, compact: compact, height: model.notchSize.height)
                     .opacity(resting == nil ? 0 : 1)
-                    .animation(.easeOut(duration: 0.2).delay(resting == nil ? 0 : 0.12), value: resting == nil)
+                    // In only after the notch has settled at its new width; out before it moves.
+                    .animation(resting == nil ? .easeOut(duration: 0.1) : .easeOut(duration: 0.18).delay(0.36),
+                               value: resting == nil)
                     .offset(x: (model.notchSize.width + ear) / 2 * (onLeft ? -1 : 1))
                     .allowsHitTesting(false)
             }
@@ -382,6 +396,9 @@ struct DrawerView: View {
         .onChange(of: ear, initial: true) { _, width in
             model.restingWidth = width
             if let resting { model.restingOnLeft = resting.onLeft }
+            let s = model.snapshot
+            Logger(subsystem: "com.jeremyfields.Notchbar", category: "resting").notice(
+                "width \(Int(width)) side \(resting.map { $0.onLeft ? "left" : "right" } ?? "none", privacy: .public) freeLeft \(s.freeLeftOfNotch.map { Int($0) } ?? -999) freeRight \(s.freeRightOfNotch.map { Int($0) } ?? -999) menus \(NSWorkspace.shared.menuBarOwningApplication?.localizedName ?? "?", privacy: .public) mode \(String(describing: model.mode), privacy: .public)")
         }
         .onChange(of: model.mode) { _, mode in
             if mode != .collapsed { shownMode = mode }
