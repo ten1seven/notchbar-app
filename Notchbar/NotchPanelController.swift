@@ -106,7 +106,7 @@ final class NotchPanelController {
     /// Finds the notch display and places the panel on it. Hides the panel if there is none.
     private func configure() {
         collapse()
-        defer { Self.setCanPresent(panel != nil) }
+        defer { updateCanPresent() }
         guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }),
               let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
               let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
@@ -132,8 +132,33 @@ final class NotchPanelController {
         refresh()
     }
 
+    static let followFocusKey = "moments.followFocus"
+
+    /// Whether the window being worked in is on the notch display. With several displays, a moment
+    /// on the notch is out of sight while the work is on another, so Notchbar stands down and
+    /// lets apps alert in their own way. Judged by the front app's frontmost window, or by the
+    /// cursor when it has none.
+    private var focusIsOnNotchDisplay: Bool {
+        guard NSScreen.screens.count > 1,
+              UserDefaults.standard.object(forKey: Self.followFocusKey) as? Bool ?? true else { return true }
+        var point = CGEvent(source: nil)?.location
+        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+           let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]],
+           let window = windows.first(where: { ($0[kCGWindowOwnerPID] as? pid_t) == pid && ($0[kCGWindowLayer] as? Int) == 0 }),
+           let dictionary = window[kCGWindowBounds], let bounds = CGRect(dictionaryRepresentation: dictionary as! CFDictionary) {
+            point = CGPoint(x: bounds.midX, y: bounds.midY)
+        }
+        guard let point else { return true }
+        return notchScreenCG.contains(point)
+    }
+
+    /// Keeps the marker in step with whether a moment would be seen right now.
+    func updateCanPresent() {
+        Self.setCanPresent(panel != nil && focusIsOnNotchDisplay)
+    }
+
     /// A marker file beside the items folder, present while Notchbar has a notch to show moments
-    /// on. A publisher that would otherwise show its own alert checks for it (and that Notchbar is
+    /// on, and the work is on that display. A publisher that would otherwise show its own alert checks for it (and that Notchbar is
     /// running) before leaving the job to a sticky moment.
     static func setCanPresent(_ can: Bool) {
         let marker = PublishedStore.directory.deletingLastPathComponent().appendingPathComponent("presenting")
@@ -194,6 +219,7 @@ final class NotchPanelController {
             else if !(lastMoment[item.name].map({ now.timeIntervalSince($0) >= Self.momentSpacing }) ?? true) { "too soon after the last one" }
             // Not over a full-screen app: a film, a presentation, a game.
             else if NSApp.currentSystemPresentationOptions.contains(.fullScreen) { "full screen" }
+            else if !focusIsOnNotchDisplay { "working on another display" }
             else { nil }
         guard reason == nil, let moment = model.moment(for: item) else {
             log.notice("\(item.name, privacy: .public): not shown (\(reason ?? "no alert", privacy: .public))")
@@ -250,6 +276,7 @@ final class NotchPanelController {
 
     /// Re-reads the menu bar off the main thread; Accessibility calls can block on slow apps.
     private func refresh() {
+        updateCanPresent()
         guard panel != nil, !refreshing else { return }
         refreshing = true
         let screen = notchScreenCG, leftX = notchLeftX, rightX = notchRightX

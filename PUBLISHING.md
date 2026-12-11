@@ -97,7 +97,8 @@ Clicking the line opens the item's `action`.
   button is drawn as the one to press.
 - Use it sparingly: a timer finishing, a build failing, a limit crossed. Not routine updates.
 - Notchbar may not show it: one app gets at most one moment every 30 seconds, none are shown over
-  a full-screen app, and the user can silence an app by right-clicking its moment. An alert that
+  a full-screen app or while the user is working on a display without the notch, and the user can
+  silence an app by right-clicking its moment. An alert that
   arrives while the panel is in use is shown when it closes, if that is within 20 seconds.
 
 #### Standing in for an app's own alert
@@ -108,8 +109,10 @@ Notchbar, such as a timer running out.
 
 Before leaving it to Notchbar, check that Notchbar can show it: it must be running, and the file
 `~/Library/Application Support/Notchbar/presenting` must exist. Notchbar keeps that file there
-only while it has a notch to draw on, so with the laptop closed and docked the app should fall
-back to its own alert. Muting still applies, so keep any sound in the app.
+only while a moment would be seen: it has a notch to draw on, and the window being worked in is
+on that display. With the laptop closed and docked, or the work on an external display, the app
+should fall back to its own alert. The file can be a few seconds behind, so a sticky alert that
+does arrive is still shown. Muting still applies, so keep any sound in the app.
 
 ### Times
 

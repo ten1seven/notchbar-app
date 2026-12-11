@@ -27,6 +27,7 @@ final class SettingsWindow {
 }
 
 private struct SettingsView: View {
+    @AppStorage(NotchPanelController.followFocusKey) private var followFocus = true
     @State private var login = SMAppService.mainApp.status
     @State private var loginError: String?
     @State private var trusted = AXIsProcessTrusted()
@@ -48,6 +49,12 @@ private struct SettingsView: View {
                 if let loginError { note(loginError).foregroundStyle(.red) }
                 if !inApplications {
                     note("This copy is running from outside the Applications folder. Launch at login starts this copy, so it stops working if the copy is moved or rebuilt elsewhere.")
+                }
+            }
+            if NSScreen.screens.count > 1 || !followFocus {
+                Section {
+                    Toggle("Moments only when working on the notch display", isOn: $followFocus)
+                    note("While the window you're using is on another display, Notchbar holds its moments back and apps show their own alerts.")
                 }
             }
             Section("Widgets") {
