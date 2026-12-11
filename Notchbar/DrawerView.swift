@@ -655,10 +655,9 @@ private struct GlanceStrip: View {
     private var live: [DrawerRow] { rows.filter(\.isLive) }
     private var quiet: [DrawerRow] { rows.filter { !$0.isLive } }
     private var notch: CGSize { model.notchSize }
-    /// Chips in the menu bar's row are a little shorter than the row.
-    private static let chipHeight: CGFloat = 26
+    private static let chipHeight: CGFloat = 32
     /// How far the strip reaches below the notch, so its chips have the same room above and below.
-    private static let drop: CGFloat = 5
+    private static let drop: CGFloat = 18
 
     var body: some View {
         Capped(width: model.stripWidth) { fitted }
