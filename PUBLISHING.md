@@ -63,11 +63,14 @@ happening, such as a running timer, and clear it when that ends.
   for a time Notchbar counts up from, or `endsAt` for one it counts down to. Text and a time can
   be combined. An empty `text` shows the glyph alone. Keep it to a few characters: there is
   seldom room for more.
-- It goes on a side with room for the glyph and readout, the right first, and stays there while
-  that holds. The right belongs to menu bar items and the
-  left to the front app's menus, so the room changes as apps and items do.
-- If the glyph and readout don't fit on either side, the glyph alone is shown. If that doesn't fit
-  either, nothing is.
+- Placement follows the room in the menu bar, which Notchbar measures again every ten seconds
+  and whenever the front app or a published file changes. The right belongs to menu bar items and
+  the left to the front app's menus, so the room changes as apps and items do.
+- An item goes on a side with room for its glyph and readout, the right first. If neither side has
+  that, it is shown as its glyph alone, the right first again. If that doesn't fit either, it
+  isn't shown.
+- An item keeps its spot for as long as it fits. It needs a few points to spare before it moves
+  or changes between readout and glyph, so one at the edge of fitting doesn't hop about.
 - An item whose own menu bar item is visible isn't shown; it's already on screen.
 
 ### Moments
