@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Notchbar Updates</title>
+    <item>
+      <title>Version 0.1.1</title>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 07:50:43 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Updates itself.</strong> Notchbar now checks for a new version once a day. Settings has Check for Updates, and the open panel tells you when one is ready.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/notchbar-app/releases/download/v0.1.1/Notchbar.zip"
+        sparkle:edSignature="J7s2AvR0eTPdkI/yIMx4glCXtEGhrg6xy2UOin8ihwZ43Nla+pLDRDz42eWDPSdjMWgizem5LQO2j3RBXIdwCw=="
+        length="1615043"
+        type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>
