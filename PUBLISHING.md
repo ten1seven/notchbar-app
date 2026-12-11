@@ -150,6 +150,10 @@ makes a row clickable even when there is no menu bar item behind it. `file:` URL
   installed, so do nothing: no folder, no file. This keeps a publishing app from leaving anything
   behind on a machine without Notchbar. Check each time you publish, so that if Notchbar is
   installed later you start publishing without a restart.
+- **Check Notchbar is still installed.** The folder outlives Notchbar, so an app that goes by the
+  folder alone keeps writing after Notchbar has been removed. An app should also look Notchbar up
+  by its bundle identifier, `com.jeremyfields.Notchbar`, and do nothing when it is missing or in
+  the Trash. A script can skip this.
 - Write atomically (write a temp file, then rename), so Notchbar never reads half a file.
 - Set `ttl` to a few times your update interval. If your app quits or hangs, the row falls back to
   the Accessibility readout instead of showing old data as current.
@@ -168,12 +172,15 @@ struct NotchbarItem: Encodable {
     var ttl: Double?
 }
 
-/// Does nothing unless Notchbar has created its folder, i.e. unless Notchbar is installed.
+/// Does nothing unless Notchbar has created its folder and is still installed. The folder outlives
+/// Notchbar, so on its own it would keep this app writing after Notchbar has been removed.
 func publishToNotchbar(_ item: NotchbarItem, name: String) throws {
     let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Notchbar/items", isDirectory: true)
     var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDirectory), isDirectory.boolValue else { return }
+    guard FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDirectory), isDirectory.boolValue,
+          let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.jeremyfields.Notchbar"),
+          !app.path.contains("/.Trash/") else { return }
     try JSONEncoder().encode(item).write(to: dir.appendingPathComponent("\(name).json"), options: .atomic)
 }
 ```
