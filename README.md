@@ -17,6 +17,12 @@ Notchbar draws one black shape that grows out of the notch, in four sizes.
 
 Clicking an item runs the action its app published. For an app that publishes nothing, Notchbar asks macOS to show the hidden items and clicks the real one; if macOS never draws that item, there is nothing to click.
 
+## Built-in widgets
+
+Widgets are made inside Notchbar and behave like published items. Each is off until switched on in Settings, which is also when it asks macOS for the access it needs.
+
+- **Calendar**: your next event today ("Design review in 25m"), with the time, place and how many more follow. In its last 15 minutes it counts down beside the notch and its card gains a Join button when the event has a video-call link (Zoom, Google Meet, Teams, Webex and a few others, found in the event's URL, location or notes). Two minutes before the start it raises a moment with Join. All-day, cancelled and declined events are left out. Clicking the card opens Calendar. It needs full calendar access, which is what macOS requires for reading events; Notchbar never changes them.
+
 ## Publishing to it
 
 An app or script writes a small JSON file into `~/Library/Application Support/Notchbar/items/` and rewrites it when something changes. There is no SDK. [PUBLISHING.md](PUBLISHING.md) has the format and the rules, including the one that keeps a publisher from leaving anything behind on a Mac without Notchbar.
@@ -48,7 +54,7 @@ xcodegen generate
 xcodebuild -project Notchbar.xcodeproj -scheme Notchbar -configuration Debug -derivedDataPath build build
 ```
 
-Run the app with `--snapshot <folder>` to render each state to PNG files and write `layout.txt`, what it measured in the menu bar, without touching the screen:
+Run the app with `--snapshot <folder>` to render each state to PNG files and write `layout.txt`, what it measured in the menu bar, without touching the screen. `--items <folder>` draws published files from another folder, and `--calendar-sample <minutes>` adds the Calendar widget with a made-up event that far off:
 
 ```bash
 open -n -W build/Build/Products/Debug/Notchbar.app --args --snapshot /tmp/notchbar-snap
@@ -89,6 +95,8 @@ Notchbar/
   DrawerView.swift            The notch shape and its four sizes
   Settings.swift              Settings window and launch at login
   Updater.swift               Sparkle: the daily check, and offering an update it found
+  CalendarWidget.swift        The built-in Calendar widget
+Notchbar.entitlements         Calendar access under the hardened runtime
   Snapshot.swift              --snapshot rendering
 scripts/
   install.sh                  Build and install into /Applications

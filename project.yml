@@ -28,6 +28,7 @@ targets:
         SUPublicEDKey: yiIposrMaKojOLVoGma7J+zHW9DXy6Lp3K4DgmEvjbE=
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
+        NSCalendarsFullAccessUsageDescription: Notchbar shows your next event in the notch when the Calendar widget is on.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jeremyfields.Notchbar
@@ -37,4 +38,5 @@ targets:
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "Apple Development"
         ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_ENTITLEMENTS: Notchbar.entitlements
         ENABLE_APP_SANDBOX: NO

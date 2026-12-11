@@ -123,7 +123,7 @@ SIGN=(codesign --force --options runtime --timestamp --sign "$IDENTITY")
   "${SIGN[@]}" "$SPARKLE/Autoupdate"
   "${SIGN[@]}" "$SPARKLE/Updater.app"
   "${SIGN[@]}" "$APP/Contents/Frameworks/Sparkle.framework"
-  "${SIGN[@]}" "$APP"
+  "${SIGN[@]}" --entitlements Notchbar.entitlements "$APP"
 } >"${LOG_DIR}/sign.log" 2>&1 || { tail -20 "${LOG_DIR}/sign.log" >&2; die "Signing failed"; }
 run codesign-verify codesign --verify --deep --strict --verbose=2 "$APP"
 ok "Signed and verified"

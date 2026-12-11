@@ -18,6 +18,9 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
 final class NotchPanelController {
     private let model = DrawerModel()
     private let published = PublishedStore()
+    /// What publishers have written to the folder, and what the built-in widgets have made.
+    private var fileItems: [PublishedItem] = []
+    private var widgetItems: [PublishedItem] = []
     private var panel: NotchPanel?
     private var exitTimer: Timer?
     private var refreshTimer: Timer?
@@ -57,16 +60,29 @@ final class NotchPanelController {
             NSWorkspace.shared.open(url)
         }
         published.onChange = { [weak self] items in
-            self?.model.published = items
-            self?.noteAlerts(in: items, presenting: true)
+            guard let self else { return }
+            self.fileItems = items
+            self.model.published = self.fileItems + self.widgetItems
+            self.noteAlerts(in: items, presenting: true)
             // An app that just published has often just resized its menu bar item too. Re-read
             // the bar now, and again once it has settled.
-            self?.refresh()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.refresh() }
+            self.refresh()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.refresh() }
         }
-        model.published = published.load()
+        fileItems = published.load()
+        model.published = fileItems
         // Whatever is already published at launch is old news.
         noteAlerts(in: model.published, presenting: false)
+        // Built-in widgets publish the same kind of item from inside the app.
+        MainActor.assumeIsolated {
+            CalendarWidget.shared.onChange = { [weak self] items in
+                guard let self else { return }
+                self.widgetItems = items
+                self.model.published = self.fileItems + self.widgetItems
+                self.noteAlerts(in: items, presenting: true)
+            }
+            CalendarWidget.shared.start()
+        }
         // The space beside the notch depends on the front app's menus.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main

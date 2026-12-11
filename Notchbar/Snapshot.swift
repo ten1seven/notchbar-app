@@ -4,7 +4,7 @@ import SwiftUI
 /// `Notchbar --snapshot <folder>` draws the glance strip and the open grid, with the menu bar's
 /// current contents, into PNG files and quits. For checking the design without watching the screen.
 /// Add `--items <folder>` to draw published files from that folder instead of the real ones, for
-/// pictures that are safe to share.
+/// pictures that are safe to share, and `--calendar-sample <minutes>` for a made-up next event.
 @MainActor
 enum Snapshot {
     static func runIfRequested() -> Bool {
@@ -27,6 +27,19 @@ enum Snapshot {
             model.published = PublishedStore().load(from: URL(fileURLWithPath: arguments[flag + 1], isDirectory: true))
         } else {
             model.published = PublishedStore().load()
+        }
+        // `--calendar-sample <minutes>` adds the Calendar widget with a made-up event that far off.
+        if let flag = arguments.firstIndex(of: "--calendar-sample"), arguments.count > flag + 1,
+           let minutes = Double(arguments[flag + 1]) {
+            let now = Date()
+            let start = now.addingTimeInterval(minutes * 60)
+            let events = [
+                CalendarEvent(id: "sample-1", title: "Design review", start: start, end: start.addingTimeInterval(1800),
+                              location: "Room 2", join: URL(string: "https://meet.google.com/abc-defg-hij")),
+                CalendarEvent(id: "sample-2", title: "Planning", start: start.addingTimeInterval(7200),
+                              end: start.addingTimeInterval(10_800)),
+            ]
+            model.published.append(CalendarWidget.item(for: events, now: now))
         }
         // What the layout pass found, for reading alongside the pictures.
         let facts = """

@@ -26,10 +26,12 @@ IDENTITY="$(security find-identity -v -p codesigning | grep "Developer ID Applic
 if [ -n "$IDENTITY" ]; then
     SPARKLE="$DEST/Contents/Frameworks/Sparkle.framework/Versions/B"
     for item in "$SPARKLE/XPCServices/Installer.xpc" "$SPARKLE/XPCServices/Downloader.xpc" "$SPARKLE/Autoupdate" \
-                "$SPARKLE/Updater.app" "$DEST/Contents/Frameworks/Sparkle.framework" "$DEST"; do
+                "$SPARKLE/Updater.app" "$DEST/Contents/Frameworks/Sparkle.framework"; do
         codesign --force --options runtime --timestamp=none --preserve-metadata=entitlements --sign "$IDENTITY" "$item" 2>/dev/null \
             || { echo "Signing failed: $item" >&2; exit 1; }
     done
+    codesign --force --options runtime --timestamp=none --entitlements Notchbar.entitlements --sign "$IDENTITY" "$DEST" 2>/dev/null \
+        || { echo "Signing failed: $DEST" >&2; exit 1; }
     codesign --verify --deep --strict "$DEST" || { echo "The signed app doesn't verify." >&2; exit 1; }
     SIGNED="Developer ID"
 else

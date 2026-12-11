@@ -31,6 +31,7 @@ private struct SettingsView: View {
     @State private var loginError: String?
     @State private var trusted = AXIsProcessTrusted()
     @ObservedObject private var updater = Updater.shared
+    @ObservedObject private var calendar = CalendarWidget.shared
 
     private var inApplications: Bool { Bundle.main.bundlePath.hasPrefix("/Applications/") }
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
@@ -46,6 +47,17 @@ private struct SettingsView: View {
                 if let loginError { note(loginError).foregroundStyle(.red) }
                 if !inApplications {
                     note("This copy is running from outside the Applications folder. Launch at login starts this copy, so it stops working if the copy is moved or rebuilt elsewhere.")
+                }
+            }
+            Section("Widgets") {
+                Toggle("Calendar", isOn: Binding(get: { calendar.isEnabled }, set: calendar.setEnabled))
+                if calendar.isEnabled && !calendar.hasAccess && calendar.access != .notDetermined {
+                    note("Notchbar isn't allowed to read your calendars.")
+                    Button("Open Calendar Privacy Settings") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
+                    }
+                } else {
+                    note("Your next event, a countdown beside the notch in its last 15 minutes, and a nudge with a Join button as it starts.")
                 }
             }
             Section("Accessibility") {
@@ -75,6 +87,8 @@ private struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             login = SMAppService.mainApp.status
             trusted = AXIsProcessTrusted()
+            // Access granted in System Settings takes effect without a relaunch.
+            if calendar.isEnabled && !calendar.hasAccess { calendar.start() }
         }
     }
 
