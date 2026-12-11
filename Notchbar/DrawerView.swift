@@ -293,8 +293,6 @@ private struct RestingItem: View {
     /// The glyph alone, for a menu bar with little room.
     let compact: Bool
     let height: CGFloat
-    /// Draws the sound bars in place of the glyph and readout.
-    var barsOnly = false
 
     /// Glyph plus the padding below.
     static func compactWidth(_ row: DrawerRow) -> CGFloat { iconSize(row) + inner(row) + outer(row) }
@@ -308,20 +306,16 @@ private struct RestingItem: View {
         if case .picture = row.glyph { return 18 }
         return 14
     }
-    /// The sound bars are slighter than a glyph, so they are packed tighter and may sit closer to
-    /// the menu bar's next item: they fit where an item would not.
-    static let barsWidth: CGFloat = 14 + 4 + 8
-    static let barsMargin: CGFloat = 9
 
     var body: some View {
-        HStack(spacing: 5) {
-            if barsOnly {
-                // In the cover's colour when it has one, so the two sides of the notch belong together.
-                SoundBars(color: row.media?.accent != nil ? row.tint ?? .white : .white)
-            } else {
-                RowIcon(row: row, size: Self.iconSize(row))
-            }
-            if !barsOnly, !compact, !row.restingReadout(at: .now).isEmpty {
+        HStack(spacing: 7) {
+            // Music that is playing keeps its sound bars beside the cover, on the side nearer the
+            // notch. They are part of the item, so nothing else can take their place.
+            let bars = !compact && row.media?.playing == true
+            if bars, !onLeft { SoundBars(color: row.media?.accent != nil ? row.tint ?? .white : .white) }
+            RowIcon(row: row, size: Self.iconSize(row))
+            if bars, onLeft { SoundBars(color: row.media?.accent != nil ? row.tint ?? .white : .white) }
+            if !compact, !row.restingReadout(at: .now).isEmpty {
                 TimelineView(.periodic(from: .now, by: row.restingTicks ? 1 : 3600)) { context in
                     Text(row.restingReadout(at: context.date))
                 }
@@ -332,8 +326,8 @@ private struct RestingItem: View {
         }
         .foregroundStyle(.white)
         // The wider padding faces away from the notch.
-        .padding(.leading, barsOnly ? (onLeft ? 8 : 4) : onLeft ? Self.outer(row) : Self.inner(row))
-        .padding(.trailing, barsOnly ? (onLeft ? 4 : 8) : onLeft ? Self.inner(row) : Self.outer(row))
+        .padding(.leading, onLeft ? Self.outer(row) : Self.inner(row))
+        .padding(.trailing, onLeft ? Self.inner(row) : Self.outer(row))
         .frame(height: height)
         .fixedSize()
         .accessibilityElement(children: .ignore)
@@ -465,8 +459,6 @@ struct DrawerView: View {
         var row: DrawerRow
         var width: CGFloat
         var compact: Bool
-        /// Not the item itself but the sound bars that go with it, across the notch from its cover.
-        var bars = false
     }
 
     /// The items to show beside the notch right now, by side, nearest the notch first, wherever the
@@ -495,7 +487,7 @@ struct DrawerView: View {
                         // glyph, needs a little to spare, so an item at the edge of fitting doesn't
                         // hop back and forth as the menu bar's items change width by a point or two.
                         let here = (onLeft ? model.restingLeft : model.restingRight) > 0
-                            && lastPlaced[onLeft]?.contains { $0.row.name == row.name && $0.compact == compact && !$0.bars } == true
+                            && lastPlaced[onLeft]?.contains { $0.row.name == row.name && $0.compact == compact } == true
                         let taken = placed[onLeft]!.reduce(0) { $0 + $1.width }
                         if taken + width + DrawerModel.restingMargin + (here ? 0 : DrawerModel.restingSlack) <= free[onLeft]! {
                             placed[onLeft]!.append(Placed(row: row, width: width, compact: compact))
@@ -503,19 +495,6 @@ struct DrawerView: View {
                         }
                     }
                 }
-            }
-        }
-        // Music that is playing fills the far side of the notch with its sound bars, but only when
-        // nothing else wants that side: they are the first thing to give way.
-        for onLeft in [false, true] where placed[!onLeft]!.isEmpty {
-            if let item = placed[onLeft]!.first(where: { $0.row.media?.playing == true }),
-               RestingItem.barsWidth + RestingItem.barsMargin <= free[!onLeft]! {
-                placed[!onLeft]!.append(Placed(row: item.row, width: RestingItem.barsWidth, compact: true, bars: true))
-            } else if placed[onLeft]!.count == 1, let item = placed[onLeft]!.first, item.row.media?.playing == true,
-                      item.width + RestingItem.barsWidth + DrawerModel.restingMargin <= free[onLeft]! {
-                // No room across the notch: rather than vanish, the bars sit between the cover and
-                // the notch.
-                placed[onLeft]!.insert(Placed(row: item.row, width: RestingItem.barsWidth, compact: true, bars: true), at: 0)
             }
         }
         return placed
@@ -549,8 +528,7 @@ struct DrawerView: View {
                     if let item = shown ?? Self.slot(lastPlaced[onLeft], index) {
                         // The second item on a side sits outside the first.
                         let inside = index == 0 ? 0 : (Self.slot(resting[onLeft], 0) ?? Self.slot(lastPlaced[onLeft], 0))?.width ?? 0
-                        RestingItem(row: item.row, onLeft: onLeft, compact: item.compact, height: model.notchSize.height,
-                                    barsOnly: item.bars)
+                        RestingItem(row: item.row, onLeft: onLeft, compact: item.compact, height: model.notchSize.height)
                             .opacity(shown == nil ? 0 : 1)
                             // In only after the notch has settled at its new width; out before it moves.
                             .animation(shown == nil ? .easeOut(duration: 0.1) : .easeOut(duration: 0.18).delay(0.36),
@@ -583,7 +561,7 @@ struct DrawerView: View {
         .foregroundStyle(.white)
         .onAppear { shownMode = model.mode }
         .onChange(of: [true, false].map { side in
-            (resting[side] ?? []).map { "\($0.row.name)\($0.bars ? " bars" : "") \(Int($0.width))" }.joined(separator: " + ").ifEmpty("- 0")
+            (resting[side] ?? []).map { "\($0.row.name) \(Int($0.width))" }.joined(separator: " + ").ifEmpty("- 0")
         }, initial: true) { _, sides in
             model.restingLeft = earLeft
             model.restingRight = earRight
