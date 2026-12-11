@@ -35,6 +35,8 @@ struct PublishedItem {
     var agenda: [CalendarEvent]? = nil
     /// The track, from the Now Playing widget. Its card is drawn with the cover.
     var media: MediaInfo? = nil
+    /// What is due, from the Reminders widget. Its card is drawn as a checklist.
+    var reminders: [ReminderEntry]? = nil
 }
 
 /// A readout Notchbar keeps current itself, so a publisher needn't rewrite its file every second.
@@ -146,7 +148,7 @@ final class PublishedStore {
     /// has no business making a click open or run something on disk.
     private static func actionURL(_ string: String?) -> URL? {
         guard let string, let url = URL(string: string), let scheme = url.scheme?.lowercased(),
-              scheme != "file", scheme != NowPlayingWidget.scheme else { return nil }
+              scheme != "file", scheme != NowPlayingWidget.scheme, scheme != RemindersWidget.scheme else { return nil }
         return url
     }
 

@@ -33,6 +33,7 @@ private struct SettingsView: View {
     @State private var trusted = AXIsProcessTrusted()
     @ObservedObject private var updater = Updater.shared
     @ObservedObject private var calendar = CalendarWidget.shared
+    @ObservedObject private var reminders = RemindersWidget.shared
     @ObservedObject private var nowPlaying = NowPlayingWidget.shared
 
     private var inApplications: Bool { Bundle.main.bundlePath.hasPrefix("/Applications/") }
@@ -66,6 +67,15 @@ private struct SettingsView: View {
                     }
                 } else {
                     note("Your next event, a countdown beside the notch in its last 15 minutes, and a nudge with a Join button as it starts.")
+                }
+                Toggle("Reminders", isOn: Binding(get: { reminders.isEnabled }, set: reminders.setEnabled))
+                if reminders.isEnabled && !reminders.hasAccess && reminders.access != .notDetermined {
+                    note("Notchbar isn't allowed to read your reminders.")
+                    Button("Open Reminders Privacy Settings") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders")!)
+                    }
+                } else {
+                    note("What's due today or overdue, a ring to tick each one off, and a nudge when one comes due.")
                 }
                 Toggle("Now Playing", isOn: Binding(get: { nowPlaying.isEnabled }, set: nowPlaying.setEnabled))
                 if nowPlaying.isEnabled && !nowPlaying.refused.isEmpty {
@@ -106,6 +116,7 @@ private struct SettingsView: View {
             trusted = AXIsProcessTrusted()
             // Access granted in System Settings takes effect without a relaunch.
             if calendar.isEnabled && !calendar.hasAccess { calendar.start() }
+            if reminders.isEnabled && !reminders.hasAccess { reminders.start() }
         }
     }
 

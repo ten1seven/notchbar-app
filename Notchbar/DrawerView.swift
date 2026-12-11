@@ -30,6 +30,7 @@ struct DrawerRow: Identifiable {
     var agenda: [CalendarEvent]?
     /// The track, when this is the Now Playing widget.
     var media: MediaInfo?
+    var reminders: [ReminderEntry]?
 
     private static func time(_ clock: Clock, at now: Date) -> String {
         let seconds: Int = switch clock {
@@ -66,7 +67,7 @@ struct DrawerRow: Identifiable {
     var isLive: Bool { !text.isEmpty }
     /// Grid columns the card takes, out of `DrawerModel.columns`.
     /// A short readout ("82%", "On") fits a narrow card; a sentence or buttons need a wide one.
-    var span: Int { agenda != nil || media != nil || !buttons.isEmpty || text.count > 8 ? 2 : 1 }
+    var span: Int { agenda != nil || media != nil || reminders != nil || !buttons.isEmpty || text.count > 8 ? 2 : 1 }
 }
 
 /// How far the notch has opened.
@@ -168,7 +169,7 @@ final class DrawerModel: ObservableObject {
         DrawerRow(id: id, name: name, icon: icon, text: text, detail: p?.detail, item: item, action: p?.action,
                   progress: p?.progress ?? percent(in: text), tint: p?.tint.flatMap(Color.init(named:)),
                   buttons: p?.buttons ?? [], glyph: p?.glyph, showsAtRest: p?.live ?? false, clock: p?.clock,
-                  source: p?.name, restingText: p?.liveText, restingClock: p?.liveClock, agenda: p?.agenda, media: p?.media)
+                  source: p?.name, restingText: p?.liveText, restingClock: p?.liveClock, agenda: p?.agenda, media: p?.media, reminders: p?.reminders)
     }
 
     /// Room kept clear between a resting item and whatever the menu bar has next to it.
@@ -214,7 +215,8 @@ final class DrawerModel: ObservableObject {
         var used = columns
         // Built-in widgets lead the grid, so the agenda is never below the fold. The strip keeps
         // bar order.
-        for row in rows.filter({ $0.agenda != nil }) + rows.filter({ $0.agenda == nil }) where row.isLive {
+        for row in rows.filter({ $0.agenda != nil }) + rows.filter({ $0.agenda == nil && $0.reminders != nil })
+            + rows.filter({ $0.agenda == nil && $0.reminders == nil }) where row.isLive {
             if used + row.span > columns {
                 result.append([])
                 used = 0
@@ -911,6 +913,8 @@ private struct Card: View {
                 Agenda(events: agenda, model: model)
             } else if let media = row.media {
                 MediaCard(row: row, media: media, model: model)
+            } else if let reminders = row.reminders {
+                Checklist(entries: reminders, model: model)
             } else {
                 standard
             }
@@ -1079,6 +1083,76 @@ private struct Agenda: View {
         }
         .frame(height: 28)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// What is due, as Reminders draws it: a count, then each one with a ring to tick it off.
+private struct Checklist: View {
+    let entries: [ReminderEntry]
+    let model: DrawerModel
+    private static let shown = 3
+    private static let blue = Color(red: 0.04, green: 0.52, blue: 1.0)
+
+    var body: some View {
+        let now = Date.now
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Today")
+                    .textCase(.uppercase)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Self.blue)
+                Text("\(entries.count)")
+                    .font(.system(size: 34, weight: .light))
+                    .padding(.top, -3)
+                Spacer(minLength: 0)
+                if entries.count > Self.shown {
+                    Text("\(entries.count - Self.shown) more").font(.system(size: 10.5)).foregroundStyle(secondary)
+                }
+            }
+            .frame(width: 50, alignment: .leading)
+            if entries.isEmpty {
+                Text("Nothing due today")
+                    .font(.system(size: 12))
+                    .foregroundStyle(secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(entries.prefix(Self.shown)) { entry in line(entry, now: now) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func line(_ entry: ReminderEntry, now: Date) -> some View {
+        let overdue = RemindersWidget.isOverdue(entry, now: now)
+        let when: String? = entry.due.map { due in
+            if Calendar.current.isDate(due, inSameDayAs: now) {
+                return entry.timed ? due.formatted(date: .omitted, time: .shortened) : "Today"
+            }
+            return due.formatted(.relative(presentation: .named))
+        }
+        return HStack(spacing: 8) {
+            Button { if let url = RemindersWidget.completeURL(entry) { model.onOpenURL(url) } } label: {
+                Circle()
+                    .strokeBorder(entry.color.map { Color(cgColor: $0) } ?? Self.blue, lineWidth: 1.5)
+                    .frame(width: 16, height: 16)
+                    .frame(width: 22, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Mark as completed")
+            .accessibilityLabel("Complete \(entry.title)")
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                (Text(when ?? "").foregroundStyle(overdue ? calendarRed : secondary)
+                    + Text([when == nil ? nil : "", entry.list].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(secondary))
+                    .font(.system(size: 10.5))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(height: 28)
     }
 }
 

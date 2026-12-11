@@ -59,6 +59,11 @@ final class NotchPanelController {
         model.onOpenURL = { [weak self] url in
             // A playback control acts in place, and leaves the panel open for the next press.
             if MainActor.assumeIsolated({ NowPlayingWidget.perform(url) }) { return }
+            // Ticking a reminder off also stays put, unless it was a moment's button.
+            if MainActor.assumeIsolated({ RemindersWidget.shared.perform(url) }) {
+                if self?.model.mode == .moment { self?.collapse() }
+                return
+            }
             self?.collapse()
             NSWorkspace.shared.open(url)
         }
@@ -82,6 +87,8 @@ final class NotchPanelController {
             CalendarWidget.shared.start()
             NowPlayingWidget.shared.onChange = { [weak self] items in self?.widget(NowPlayingWidget.name, published: items) }
             NowPlayingWidget.shared.start()
+            RemindersWidget.shared.onChange = { [weak self] items in self?.widget(RemindersWidget.name, published: items) }
+            RemindersWidget.shared.start()
         }
         // The space beside the notch depends on the front app's menus.
         NSWorkspace.shared.notificationCenter.addObserver(

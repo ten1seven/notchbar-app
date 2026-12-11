@@ -49,6 +49,21 @@ enum Snapshot {
             ]
             model.published.append(CalendarWidget.item(for: events, now: now))
         }
+        // `--reminders-sample` adds the Reminders widget with made-up reminders, one just come due.
+        if arguments.contains("--reminders-sample") {
+            let now = Date()
+            let entries = [
+                ReminderEntry(id: "sample-1", title: "Renew passport", due: now.addingTimeInterval(-86_400), timed: false,
+                              list: "Home", color: CGColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)),
+                ReminderEntry(id: "sample-2", title: "Call the dentist", due: now.addingTimeInterval(-60), timed: true,
+                              list: "Home", color: CGColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)),
+                ReminderEntry(id: "sample-3", title: "Send the invoice", due: now.addingTimeInterval(7200), timed: true,
+                              list: "Work", color: CGColor(red: 0.04, green: 0.52, blue: 1.0, alpha: 1)),
+                ReminderEntry(id: "sample-4", title: "Water the plants", due: now, timed: false,
+                              list: "Home", color: CGColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)),
+            ]
+            model.published.append(RemindersWidget.item(for: entries, now: now))
+        }
         // `--now-playing-sample` adds the Now Playing widget with a made-up track.
         if arguments.contains("--now-playing-sample") {
             // A stand-in cover: a two-colour gradient.
