@@ -21,7 +21,7 @@ Clicking an item runs the action its app published. For an app that publishes no
 
 Widgets are made inside Notchbar and behave like published items. Each is off until switched on in Settings, which is also when it asks macOS for the access it needs.
 
-- **Calendar**: your next event today ("Design review in 25m"), with the time, place and how many more follow. In its last 15 minutes it counts down beside the notch and its card gains a Join button when the event has a video-call link (Zoom, Google Meet, Teams, Webex and a few others, found in the event's URL, location or notes). Two minutes before the start it raises a moment with Join. All-day, cancelled and declined events are left out. Clicking the card opens Calendar. It needs full calendar access, which is what macOS requires for reading events; Notchbar never changes them.
+- **Calendar**: your next event today ("Design review in 25m"), with the time, place and how many more follow. In its last 15 minutes it counts down beside the notch and its card gains a Join button when the event has a video-call link (Zoom, Google Meet, Teams, Webex and a few others, found in the event's URL, location or notes). Two minutes before the start it raises a moment with Join. All-day, cancelled and declined events are left out. It is drawn the way Calendar draws things: today's date as a tile for its icon, and a card with the date beside the next three events, each with a bar in its calendar's colour. Clicking the card opens Calendar. It needs full calendar access, which is what macOS requires for reading events; Notchbar never changes them.
 
 ## Publishing to it
 

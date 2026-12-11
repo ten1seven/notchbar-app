@@ -35,9 +35,17 @@ enum Snapshot {
             let start = now.addingTimeInterval(minutes * 60)
             let events = [
                 CalendarEvent(id: "sample-1", title: "Design review", start: start, end: start.addingTimeInterval(1800),
-                              location: "Room 2", join: URL(string: "https://meet.google.com/abc-defg-hij")),
-                CalendarEvent(id: "sample-2", title: "Planning", start: start.addingTimeInterval(7200),
-                              end: start.addingTimeInterval(10_800)),
+                              location: "Room 2", join: URL(string: "https://meet.google.com/abc-defg-hij"),
+                              color: CGColor(red: 0.11, green: 0.68, blue: 0.97, alpha: 1)),
+                CalendarEvent(id: "sample-2", title: "Lunch with Sam", start: start.addingTimeInterval(5400),
+                              end: start.addingTimeInterval(9000), location: "Corner Café",
+                              color: CGColor(red: 0.39, green: 0.85, blue: 0.22, alpha: 1)),
+                CalendarEvent(id: "sample-3", title: "Planning", start: start.addingTimeInterval(14_400),
+                              end: start.addingTimeInterval(18_000),
+                              color: CGColor(red: 0.80, green: 0.45, blue: 0.88, alpha: 1)),
+                CalendarEvent(id: "sample-4", title: "Gym", start: start.addingTimeInterval(21_600),
+                              end: start.addingTimeInterval(25_200),
+                              color: CGColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)),
             ]
             model.published.append(CalendarWidget.item(for: events, now: now))
         }

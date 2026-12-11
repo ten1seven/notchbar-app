@@ -3,7 +3,7 @@ import EventKit
 
 /// One calendar event, reduced to what the widget shows. Separate from EKEvent so the readout can
 /// be worked out, and drawn in a snapshot, without a calendar.
-struct CalendarEvent {
+struct CalendarEvent: Identifiable {
     let id: String
     let title: String
     let start: Date
@@ -11,6 +11,8 @@ struct CalendarEvent {
     var location: String?
     /// A video-call link found on the event.
     var join: URL?
+    /// The colour of the calendar it is on.
+    var color: CGColor?
 }
 
 /// The built-in Calendar widget: the next event as a published item, made inside Notchbar instead
@@ -76,10 +78,13 @@ final class CalendarWidget: ObservableObject {
             let mine = event.attendees?.first(where: \.isCurrentUser)
             return mine?.participantStatus != .declined
         }.map { event in
-            CalendarEvent(id: event.eventIdentifier ?? event.title ?? "", title: event.title ?? "Event",
+            // A repeating event keeps one identifier, so the start time tells its occurrences apart.
+            CalendarEvent(id: "\(event.eventIdentifier ?? event.title ?? "")-\(Int(event.startDate.timeIntervalSince1970))",
+                          title: event.title ?? "Event",
                           start: event.startDate, end: event.endDate,
                           location: event.location.flatMap { $0.isEmpty ? nil : $0 },
-                          join: Self.joinLink(url: event.url, texts: [event.location, event.notes]))
+                          join: Self.joinLink(url: event.url, texts: [event.location, event.notes]),
+                          color: event.calendar?.cgColor)
         }
         onChange([Self.item(for: events, now: now)])
     }
@@ -121,9 +126,9 @@ final class CalendarWidget: ObservableObject {
             PublishedItem(name: name, bundleId: nil, title: "Calendar", text: text, detail: detail,
                           action: URL(string: "ical://"), progress: progress, tint: "red",
                           buttons: join.map { [PublishedButton(title: "Join", url: $0)] } ?? [],
-                          glyph: .symbol("calendar"), live: live != nil, liveText: nil,
+                          glyph: .date, live: live != nil, liveText: nil,
                           liveClock: live.map { .countdown(to: $0, duration: nil) },
-                          clock: nil, alert: alert, expires: nil)
+                          clock: nil, alert: alert, expires: nil, agenda: today)
         }
         let times = Date.IntervalFormatStyle(date: .omitted, time: .shortened)
         func later(after event: CalendarEvent) -> String? {
@@ -136,7 +141,7 @@ final class CalendarWidget: ObservableObject {
             let wait = event.start.timeIntervalSince(now)
             var alert: PublishedAlert?
             if wait <= alertLead {
-                alert = PublishedAlert(id: "\(event.id)-\(Int(event.start.timeIntervalSince1970))",
+                alert = PublishedAlert(id: event.id,
                                        text: "\(event.title) is about to start",
                                        detail: line([times.format(event.start..<event.end), event.location]),
                                        buttons: event.join.map { [PublishedButton(title: "Not Now", url: nil),
@@ -165,7 +170,7 @@ final class CalendarWidget: ObservableObject {
     }
 
     /// "in 12m", "in 1h 5m", or the time of day once it is hours off.
-    private static func until(_ wait: TimeInterval, start: Date) -> String {
+    static func until(_ wait: TimeInterval, start: Date) -> String {
         let minutes = max(Int((wait / 60).rounded(.up)), 1)
         if minutes < 60 { return "in \(minutes)m" }
         if minutes < 180 { return minutes % 60 == 0 ? "in \(minutes / 60)h" : "in \(minutes / 60)h \(minutes % 60)m" }

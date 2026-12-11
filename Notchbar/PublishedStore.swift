@@ -31,6 +31,8 @@ struct PublishedItem {
     let alert: PublishedAlert?
     /// After this the item is ignored, so a publisher that died doesn't leave stale data on show.
     let expires: Date?
+    /// Today's remaining events, from the Calendar widget. Its card is drawn as an agenda.
+    var agenda: [CalendarEvent]? = nil
 }
 
 /// A readout Notchbar keeps current itself, so a publisher needn't rewrite its file every second.
@@ -46,6 +48,8 @@ enum Glyph {
     case symbol(String)
     /// A template image: only its alpha is used, and it is drawn in the item's tint.
     case image(NSImage)
+    /// Today's date as a small calendar tile, in full colour.
+    case date
 }
 
 /// A moment: one line, and up to two buttons, that Notchbar opens by itself to show.

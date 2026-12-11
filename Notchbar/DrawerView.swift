@@ -26,6 +26,8 @@ struct DrawerRow: Identifiable {
     /// What the spot beside the notch reads, when the publisher gave it something of its own.
     var restingText: String?
     var restingClock: Clock?
+    /// Today's remaining events, when this is the Calendar widget.
+    var agenda: [CalendarEvent]?
 
     private static func time(_ clock: Clock, at now: Date) -> String {
         let seconds: Int = switch clock {
@@ -62,7 +64,7 @@ struct DrawerRow: Identifiable {
     var isLive: Bool { !text.isEmpty }
     /// Grid columns the card takes, out of `DrawerModel.columns`.
     /// A short readout ("82%", "On") fits a narrow card; a sentence or buttons need a wide one.
-    var span: Int { !buttons.isEmpty || text.count > 8 ? 2 : 1 }
+    var span: Int { agenda != nil || !buttons.isEmpty || text.count > 8 ? 2 : 1 }
 }
 
 /// How far the notch has opened.
@@ -164,7 +166,7 @@ final class DrawerModel: ObservableObject {
         DrawerRow(id: id, name: name, icon: icon, text: text, detail: p?.detail, item: item, action: p?.action,
                   progress: p?.progress ?? percent(in: text), tint: p?.tint.flatMap(Color.init(named:)),
                   buttons: p?.buttons ?? [], glyph: p?.glyph, showsAtRest: p?.live ?? false, clock: p?.clock,
-                  source: p?.name, restingText: p?.liveText, restingClock: p?.liveClock)
+                  source: p?.name, restingText: p?.liveText, restingClock: p?.liveClock, agenda: p?.agenda)
     }
 
     /// Room kept clear between a resting item and whatever the menu bar has next to it.
@@ -800,7 +802,7 @@ private struct Card: View {
     let model: DrawerModel
     @State private var hovering = false
 
-    var body: some View {
+    private var standard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 RowIcon(row: row, size: 14)
@@ -836,6 +838,12 @@ private struct Card: View {
                 Text(detail).font(.system(size: 11)).foregroundStyle(secondary).lineLimit(wide ? 1 : 2)
             }
         }
+    }
+
+    var body: some View {
+        Group {
+            if let agenda = row.agenda { Agenda(events: agenda, model: model) } else { standard }
+        }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -854,6 +862,99 @@ private struct Card: View {
     }
 }
 
+/// Calendar's red, for the weekday and the tile's band.
+private let calendarRed = Color(nsColor: .systemRed)
+
+/// The Calendar widget's card, laid out like Calendar's own: the date on the left, and today's
+/// remaining events on the right, each with a bar in its calendar's colour.
+private struct Agenda: View {
+    let events: [CalendarEvent]
+    let model: DrawerModel
+    private static let shown = 3
+
+    var body: some View {
+        let now = Date.now
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(now, format: .dateTime.weekday(.abbreviated))
+                    .textCase(.uppercase)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(calendarRed)
+                Text(now, format: .dateTime.day())
+                    .font(.system(size: 34, weight: .light))
+                    .padding(.top, -3)
+                Spacer(minLength: 0)
+                if events.count > Self.shown {
+                    Text("\(events.count - Self.shown) more").font(.system(size: 10.5)).foregroundStyle(secondary)
+                }
+            }
+            .frame(width: 50, alignment: .leading)
+            if events.isEmpty {
+                Text("No more events today")
+                    .font(.system(size: 12))
+                    .foregroundStyle(secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(events.prefix(Self.shown)) { event in line(event, now: now) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func line(_ event: CalendarEvent, now: Date) -> some View {
+        let wait = event.start.timeIntervalSince(now)
+        let times = Date.IntervalFormatStyle(date: .omitted, time: .shortened)
+        // Leads with how soon, while that is the useful part: "Now", "in 9m".
+        let lead: String? = wait <= 0 ? "Now" : wait <= 3600 ? CalendarWidget.until(wait, start: event.start) : nil
+        let rest = [wait <= 0 ? "until \(event.end.formatted(date: .omitted, time: .shortened))" : times.format(event.start..<event.end),
+                    event.location].compactMap { $0 }.joined(separator: " · ")
+        return HStack(spacing: 7) {
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(event.color.map { Color(cgColor: $0) } ?? calendarRed)
+                .frame(width: 3)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(event.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                (Text(lead.map { "\($0) · " } ?? "").foregroundStyle(.white).fontWeight(.medium) + Text(rest).foregroundStyle(secondary))
+                    .font(.system(size: 10.5))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if let join = event.join, wait <= CalendarWidget.liveLead {
+                Button("Join") { model.onOpenURL(join) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.horizontal, 8)
+                    .frame(height: 22)
+                    .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+        }
+        .frame(height: 28)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Today's date as Calendar's icon draws it: a white tile, a red band, the day of the month.
+private struct DateTile: View {
+    let date: Date
+    let size: CGFloat
+
+    var body: some View {
+        VStack(spacing: 0) {
+            calendarRed.frame(height: size * 0.27)
+            Text(date, format: .dateTime.day())
+                .font(.system(size: size * 0.56, weight: .bold, design: .rounded))
+                .foregroundStyle(Color(white: 0.12))
+                .minimumScaleFactor(0.5)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(width: size, height: size)
+        .background(.white)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+    }
+}
+
 private struct RowIcon: View {
     let row: DrawerRow
     let size: CGFloat
@@ -866,6 +967,8 @@ private struct RowIcon: View {
             case .image(let image):
                 Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                     .foregroundStyle(row.tint ?? .white)
+            case .date:
+                TimelineView(.everyMinute) { context in DateTile(date: context.date, size: size) }
             case nil:
                 if let icon = row.icon {
                     // An item with nothing to read is background: its app icon is drawn quietly, so
