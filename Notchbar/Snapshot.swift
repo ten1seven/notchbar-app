@@ -102,6 +102,7 @@ enum Snapshot {
         // What the layout pass found, for reading alongside the pictures.
         let facts = """
         trusted: \(model.snapshot.trusted)
+        messages database: \(MessagesWidget.databaseCount().map { "\($0.recent) unread in 30 days, \($0.all) in all" } ?? "can't read")
         dock badges: \(["com.apple.MobileSMS", "com.apple.mail", "com.apple.finder"].map { id in let b = MessagesWidget.dockBadge(of: id); return "\(id.split(separator: ".").last!) \(b.found ? "in Dock, badge \(b.text ?? "none")" : "not in Dock")" }.joined(separator: "; "))
         problem: \(model.snapshot.problem ?? "none")
         hidden: \(model.snapshot.hidden.map(\.appName))

@@ -80,7 +80,20 @@ private struct SettingsView: View {
                     note("What's due today or overdue, a ring to tick each one off, and a nudge when one comes due.")
                 }
                 Toggle("Messages", isOn: Binding(get: { messages.isEnabled }, set: messages.setEnabled))
-                note("How many messages are unread, beside the notch, and a nudge every ten minutes while they stay unread. Reads the badge on Messages' Dock icon, never the messages.")
+                note("How many messages are unread, beside the notch, and a nudge every ten minutes while they stay unread. Only the number is read, never the messages.")
+                if messages.isEnabled {
+                    Toggle("Count without Messages open", isOn: Binding(get: { messages.readsDatabase }, set: messages.setReadsDatabase))
+                    if messages.readsDatabase && messages.databaseAccess == false {
+                        note("Notchbar needs Full Disk Access to read Messages' database. Allow it, then come back here.")
+                        Button("Open Full Disk Access Settings") {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+                        }
+                    } else if messages.readsDatabase {
+                        note("Counts unread messages in Messages' own database, so Messages can stay closed. Full Disk Access lets Notchbar read anything on this Mac; it only counts these.")
+                    } else {
+                        note("Off: Notchbar keeps Messages open in the background, hidden, and reads the badge on its Dock icon.")
+                    }
+                }
                 Toggle("Battery", isOn: Binding(get: { battery.isEnabled }, set: battery.setEnabled))
                     .disabled(!battery.hasBattery)
                 note(battery.hasBattery ? "The charge and time remaining, and a nudge when power is connected or the charge falls to 20% and 10%."
