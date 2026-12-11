@@ -17,12 +17,27 @@ enum Snapshot {
             let bounds = CGDisplayBounds(id)
             model.notchSize = CGSize(width: right.minX - left.maxX, height: screen.safeAreaInsets.top)
             model.snapshot = MenuBarLayout.read(notchScreen: bounds,
+                                                notchLeftX: bounds.minX + (left.maxX - screen.frame.minX),
                                                 notchRightX: bounds.minX + (right.minX - screen.frame.minX))
         }
         model.published = PublishedStore().load()
+        // What the layout pass found, for reading alongside the pictures.
+        let facts = """
+        trusted: \(model.snapshot.trusted)
+        problem: \(model.snapshot.problem ?? "none")
+        hidden: \(model.snapshot.hidden.map(\.appName))
+        front app: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "unknown")
+        free left of notch: \(model.snapshot.freeLeftOfNotch.map { "\(Int($0))pt" } ?? "unknown")
+        free right of notch: \(model.snapshot.freeRightOfNotch.map { "\(Int($0))pt" } ?? "unknown")
+        resting item: \(model.restingRow?.name ?? "none")
+        """
+        try? facts.write(to: folder.appendingPathComponent("layout.txt"), atomically: true, encoding: .utf8)
 
-        for (mode, name) in [(PanelMode.glance, "glance"), (.open, "open")] {
+        for (mode, name) in [(PanelMode.collapsed, "rest"), (.glance, "glance"), (.open, "open"),
+                             (.collapsed, "rest-roomy")] {
             model.mode = mode
+            // The resting item as it looks when the menu bar has room for all of it.
+            if name == "rest-roomy" { model.snapshot.freeRightOfNotch = 400 }
             let view = DrawerView(model: model)
                 .background(Color(red: 0.2, green: 0.29, blue: 0.37))
                 .transaction { $0.disablesAnimations = true }

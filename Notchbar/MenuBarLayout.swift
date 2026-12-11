@@ -25,6 +25,10 @@ struct LayoutSnapshot {
     var overflowExpanded = false
     /// Apps whose item is visibly placed on the notch display; their published data isn't needed in the panel.
     var visibleBundleIds: Set<String> = []
+    /// Empty menu bar between the notch's right edge and the first thing drawn there. Nil if unknown.
+    var freeRightOfNotch: CGFloat?
+    /// Empty menu bar between the front app's last menu and the notch's left edge. Nil if unknown.
+    var freeLeftOfNotch: CGFloat?
     var problem: String?
 }
 
@@ -57,7 +61,7 @@ enum MenuBarLayout {
     /// UserDefaults key for the last complete inventory, as [bundle identifier: bar position].
     private static let savedInventoryKey = "savedInventory"
 
-    static func read(notchScreen: CGRect, notchRightX: CGFloat) -> LayoutSnapshot {
+    static func read(notchScreen: CGRect, notchLeftX: CGFloat, notchRightX: CGFloat) -> LayoutSnapshot {
         guard AXIsProcessTrusted() else { return LayoutSnapshot(trusted: false) }
         var snap = LayoutSnapshot()
         let apps = NSWorkspace.shared.runningApplications
@@ -77,6 +81,7 @@ enum MenuBarLayout {
         var clickFrames: [pid_t: CGRect] = [:]
         var notchGroups: [(pid: pid_t, frame: CGRect)] = []
         var foundNotchWindow = false, foundOtherWindow = false
+        var firstRightOfNotch = CGFloat.infinity
 
         // Pass 1: MenuBarAgent's per-display windows. Named groups only exist on inactive displays.
         for window in AX.children(agentEl) where AX.role(window) == "AXWindow" {
@@ -84,6 +89,9 @@ enum MenuBarLayout {
             let isNotch = notchScreen.contains(CGPoint(x: wf.midX, y: wf.minY + 1))
             if isNotch { foundNotchWindow = true } else { foundOtherWindow = true }
             for child in AX.children(window) {
+                if isNotch, let f = AX.frame(child), f.minX >= notchRightX - 1 {
+                    firstRightOfNotch = min(firstRightOfNotch, f.minX)
+                }
                 let role = AX.role(child)
                 // The same button reads "…-indicator" when collapsed and "…-indicator-expanded" when open.
                 let identifier = role == "AXButton" ? AX.string(child, kAXIdentifierAttribute) : ""
@@ -102,6 +110,18 @@ enum MenuBarLayout {
             snap.problem = "No menu bar found for the notch display"
             return snap
         }
+        // The front app's menus fill the bar from the left. Their frames are on whichever display is
+        // active, but the menus sit at the same distance from the left edge on every display.
+        if let front = NSWorkspace.shared.frontmostApplication {
+            let el = AXUIElementCreateApplication(front.processIdentifier)
+            AXUIElementSetMessagingTimeout(el, 0.5)
+            var display = CGDirectDisplayID(), count: UInt32 = 0
+            if let bar = AX.attr(el, "AXMenuBar"), let last = AX.children(bar as! AXUIElement).last.flatMap(AX.frame),
+               CGGetDisplaysWithPoint(CGPoint(x: last.midX, y: last.midY), 1, &display, &count) == .success, count > 0 {
+                snap.freeLeftOfNotch = (notchLeftX - notchScreen.minX) - (last.maxX - CGDisplayBounds(display).minX)
+            }
+        }
+        if firstRightOfNotch.isFinite { snap.freeRightOfNotch = firstRightOfNotch - notchRightX }
         let cutoff = snap.overflowIndicator.flatMap(AX.frame)?.maxX ?? notchRightX
         var visible = Set(notchGroups.filter { $0.frame.minX >= cutoff - 1 }.map(\.pid))
 

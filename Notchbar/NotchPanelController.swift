@@ -26,6 +26,7 @@ final class NotchPanelController {
     // Geometry of the notch display. `notchRect` is AppKit coordinates; the others are CoreGraphics.
     private var notchRect = CGRect.zero
     private var notchScreenCG = CGRect.zero
+    private var notchLeftX: CGFloat = 0
     private var notchRightX: CGFloat = 0
 
     init() {
@@ -45,13 +46,21 @@ final class NotchPanelController {
         }
         published.onChange = { [weak self] items in self?.model.published = items }
         model.published = published.load()
+        // The space beside the notch depends on the front app's menus.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.refresh() }
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.configure() }
 
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
             guard let self, self.panel != nil, self.model.mode == .collapsed else { return }
-            if self.notchRect.insetBy(dx: 0, dy: -1).contains(NSEvent.mouseLocation) { self.expand() }
+            // An item resting beside the notch counts as part of it.
+            var hot = self.notchRect
+            hot.size.width += self.model.restingWidth
+            if self.model.restingOnLeft { hot.origin.x -= self.model.restingWidth }
+            if hot.insetBy(dx: 0, dy: -1).contains(NSEvent.mouseLocation) { self.expand() }
         }
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.refresh() }
         configure()
@@ -72,6 +81,7 @@ final class NotchPanelController {
         notchRect = CGRect(x: left.maxX, y: screen.frame.maxY - notchHeight,
                            width: right.minX - left.maxX, height: notchHeight)
         notchScreenCG = CGDisplayBounds(id)
+        notchLeftX = notchScreenCG.minX + (left.maxX - screen.frame.minX)
         notchRightX = notchScreenCG.minX + (right.minX - screen.frame.minX)
         model.notchSize = notchRect.size
 
@@ -126,9 +136,9 @@ final class NotchPanelController {
     private func refresh() {
         guard panel != nil, !refreshing else { return }
         refreshing = true
-        let screen = notchScreenCG, rightX = notchRightX
+        let screen = notchScreenCG, leftX = notchLeftX, rightX = notchRightX
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let snapshot = MenuBarLayout.read(notchScreen: screen, notchRightX: rightX)
+            let snapshot = MenuBarLayout.read(notchScreen: screen, notchLeftX: leftX, notchRightX: rightX)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.model.snapshot = snapshot

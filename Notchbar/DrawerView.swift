@@ -16,6 +16,31 @@ struct DrawerRow: Identifiable {
     var buttons: [PublishedButton] = []
     /// The publisher's own mark, drawn in place of `icon`.
     var glyph: Glyph?
+    /// The publisher asked for this to sit beside the notch while the panel is closed.
+    var showsAtRest = false
+    var clock: Clock?
+
+    /// The readout at a moment: the clock's, if there is one, else the published text.
+    func readout(at now: Date) -> String {
+        switch clock {
+        case .countdown(let end, _):
+            let left = Int(max(end.timeIntervalSince(now), 0).rounded(.up))
+            return left >= 3600 ? String(format: "%d:%02d:%02d", left / 3600, left / 60 % 60, left % 60)
+                                : String(format: "%d:%02d", left / 60, left % 60)
+        case .elapsed(let start):
+            let minutes = Int(max(now.timeIntervalSince(start), 0)) / 60
+            return String(format: "%d:%02d", minutes / 60, minutes % 60)
+        case nil:
+            return text
+        }
+    }
+
+    func progress(at now: Date) -> Double? {
+        if case .countdown(let end, let duration?) = clock, duration > 0 {
+            return min(max(1 - end.timeIntervalSince(now) / duration, 0), 1)
+        }
+        return progress
+    }
 
     var isClickable: Bool { item != nil || action != nil }
     /// Something to read, so it gets a chip with text and a card. Icon-only items go in the dock.
@@ -85,8 +110,18 @@ final class DrawerModel: ObservableObject {
                             published p: PublishedItem?) -> DrawerRow {
         DrawerRow(id: id, name: name, icon: icon, text: text, detail: p?.detail, item: item, action: p?.action,
                   progress: p?.progress ?? percent(in: text), tint: p?.tint.flatMap(Color.init(named:)),
-                  buttons: p?.buttons ?? [], glyph: p?.glyph)
+                  buttons: p?.buttons ?? [], glyph: p?.glyph, showsAtRest: p?.live ?? false, clock: p?.clock)
     }
+
+    /// Room kept clear between a resting item and whatever the menu bar has next to it.
+    static let restingMargin: CGFloat = 10
+
+    /// The item shown beside the notch while the panel is closed: the first, in bar order, that asked.
+    var restingRow: DrawerRow? { snapshot.trusted ? rows.first(where: \.showsAtRest) : nil }
+    /// How wide the resting item is drawn; zero when there is none. The controller treats it as
+    /// part of the notch when watching for the cursor.
+    var restingWidth: CGFloat = 0
+    var restingOnLeft = false
 
     /// A readout like "82%" or "Session 45%" is a gauge even if the publisher didn't say so.
     private static func percent(in text: String) -> Double? {
@@ -155,6 +190,51 @@ enum AppInfo {
 }
 
 private let secondary = Color.white.opacity(0.62)
+
+/// A row's readout, ticking once a second when Notchbar is keeping the time itself.
+private struct Readout: View {
+    let row: DrawerRow
+
+    var body: some View {
+        if row.clock != nil {
+            TimelineView(.periodic(from: .now, by: 1)) { Text(row.readout(at: $0.date)) }
+        } else {
+            Text(row.text)
+        }
+    }
+}
+
+/// What sits in the menu bar row against the notch's right edge while the panel is closed.
+private struct RestingItem: View {
+    let row: DrawerRow
+    let onLeft: Bool
+    /// The glyph alone, for a menu bar with little room.
+    let compact: Bool
+    let height: CGFloat
+
+    /// Glyph plus the padding below.
+    static let compactWidth: CGFloat = 14 + 4 + 11
+
+    var body: some View {
+        HStack(spacing: 5) {
+            RowIcon(row: row, size: 14)
+            if !compact {
+                Readout(row: row)
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+        }
+        .foregroundStyle(.white)
+        // The wider padding faces away from the notch.
+        .padding(.leading, onLeft ? 11 : 4)
+        .padding(.trailing, onLeft ? 4 : 11)
+        .frame(height: height)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(row.name), \(row.readout(at: .now))")
+    }
+}
 private let surface = Color(white: 0.11)
 
 /// The notch and the popout below it, drawn as one shape so they move as one thing.
@@ -168,10 +248,16 @@ struct NotchShape: Shape {
     /// 0 at rest, 1 fully out. One value drives both dimensions, so their relationship is fixed: the
     /// shape gains most of its height before it gains width, and is never a thin wide sliver.
     var progress: CGFloat = 1
+    /// How far the resting notch reaches to the right, to hold a live item in the menu bar row.
+    var ear: CGFloat = 0
+    var earOnLeft = false
 
-    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
-        get { AnimatablePair(AnimatablePair(bodyWidth, bodyHeight), progress) }
-        set { bodyWidth = newValue.first.first; bodyHeight = newValue.first.second; progress = newValue.second }
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(bodyWidth, bodyHeight), AnimatablePair(progress, ear)) }
+        set {
+            bodyWidth = newValue.first.first; bodyHeight = newValue.first.second
+            progress = newValue.second.first; ear = newValue.second.second
+        }
     }
 
     private static func ease(_ value: CGFloat, from start: CGFloat, to end: CGFloat) -> CGFloat {
@@ -184,7 +270,9 @@ struct NotchShape: Shape {
         let half = max(bodyWidth - notch.width, 0) / 2 * Self.ease(progress, from: 0.25, to: 1)
         let left = rect.midX - notch.width / 2, right = rect.midX + notch.width / 2
         let shoulder = rect.minY + notch.height
-        var path = Path(roundedRect: CGRect(x: left, y: rect.minY, width: notch.width, height: notch.height + height),
+        var path = Path(roundedRect: CGRect(x: left - (earOnLeft ? max(ear, 0) : 0), y: rect.minY,
+                                            width: notch.width + max(ear, 0),
+                                            height: notch.height + height),
                         cornerRadii: RectangleCornerRadii(bottomLeading: 14, bottomTrailing: 14), style: .continuous)
         guard half > 0.25 else { return path }
         // The part below the menu bar. Its corners grow with it, so it swells out of the notch's sides
@@ -226,12 +314,49 @@ struct DrawerView: View {
     @State private var progress: CGFloat = 0
     @State private var contentVisible = false
     @State private var sequence: Task<Void, Never>?
+    /// The resting item's natural width, measured.
+    @State private var restingContentWidth: CGFloat = 0
+
+    /// The item to show beside the notch right now, and on which side: only while closed, and only
+    /// where the menu bar has room. The right is tried first; it belongs to menu bar items, which
+    /// usually leave a gap there, where the left belongs to the front app's menus.
+    ///
+    /// When neither side fits the glyph and readout, the glyph alone is tried, so a crowded bar
+    /// still shows that something is running.
+    private var resting: (row: DrawerRow, onLeft: Bool, width: CGFloat)? {
+        guard model.mode == .collapsed, restingContentWidth > 0, let row = model.restingRow else { return nil }
+        let right = model.snapshot.freeRightOfNotch ?? 0, left = model.snapshot.freeLeftOfNotch ?? 0
+        for width in [restingContentWidth, RestingItem.compactWidth] {
+            let needed = width + DrawerModel.restingMargin
+            if needed <= right { return (row, false, width) }
+            if needed <= left { return (row, true, width) }
+        }
+        return nil
+    }
 
     var body: some View {
+        let resting = resting
+        let onLeft = resting?.onLeft ?? model.restingOnLeft
+        let ear = resting?.width ?? 0
+        let compact = ear < restingContentWidth
         let shape = NotchShape(notch: model.notchSize, bodyWidth: bodySize.width, bodyHeight: bodySize.height,
                                progress: progress)
         ZStack(alignment: .top) {
-            shape.fill(.black)
+            NotchShape(notch: model.notchSize, bodyWidth: bodySize.width, bodyHeight: bodySize.height,
+                       progress: progress, ear: ear, earOnLeft: onLeft)
+                .fill(.black)
+                .animation(.spring(response: 0.36, dampingFraction: 0.86), value: ear)
+            // Laid out whenever an item wants the spot, so it can be measured before it is shown.
+            if let candidate = model.restingRow {
+                RestingItem(row: candidate, onLeft: onLeft, compact: false, height: model.notchSize.height)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { restingContentWidth = $0 }
+                    .hidden()
+                RestingItem(row: candidate, onLeft: onLeft, compact: compact, height: model.notchSize.height)
+                    .opacity(resting == nil ? 0 : 1)
+                    .animation(.easeOut(duration: 0.2).delay(resting == nil ? 0 : 0.12), value: resting == nil)
+                    .offset(x: (model.notchSize.width + ear) / 2 * (onLeft ? -1 : 1))
+                    .allowsHitTesting(false)
+            }
             if shownMode != .collapsed {
                 content
                     .onGeometryChange(for: CGSize.self) { $0.size } action: {
@@ -254,6 +379,10 @@ struct DrawerView: View {
         .frame(width: DrawerModel.panelWidth, height: DrawerModel.maxHeight, alignment: .top)
         .foregroundStyle(.white)
         .onAppear { shownMode = model.mode }
+        .onChange(of: ear, initial: true) { _, width in
+            model.restingWidth = width
+            if let resting { model.restingOnLeft = resting.onLeft }
+        }
         .onChange(of: model.mode) { _, mode in
             if mode != .collapsed { shownMode = mode }
             retarget()
@@ -388,7 +517,7 @@ private struct Chip: View {
             HStack(spacing: 6) {
                 RowIcon(row: row, size: 16)
                 if row.isLive {
-                    Text(row.text)
+                    Readout(row: row)
                         .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
                         .lineLimit(1)
@@ -494,16 +623,19 @@ private struct Card: View {
                 }
             }
             .frame(height: 22)
-            Text(row.text)
+            Readout(row: row)
                 .font(.system(size: 22, weight: .bold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(height: 27)
-            if let progress = row.progress {
-                Capsule().fill(.white.opacity(0.18)).frame(height: 4).overlay(alignment: .leading) {
-                    GeometryReader { geometry in
-                        Capsule().fill(row.tint ?? .white.opacity(0.85)).frame(width: geometry.size.width * progress)
+            if row.progress(at: .now) != nil {
+                TimelineView(.periodic(from: .now, by: row.clock == nil ? 3600 : 1)) { context in
+                    Capsule().fill(.white.opacity(0.18)).frame(height: 4).overlay(alignment: .leading) {
+                        GeometryReader { geometry in
+                            Capsule().fill(row.tint ?? .white.opacity(0.85))
+                                .frame(width: geometry.size.width * (row.progress(at: context.date) ?? 0))
+                        }
                     }
                 }
             }

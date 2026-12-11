@@ -20,8 +20,19 @@ struct PublishedItem {
     let buttons: [PublishedButton]
     /// A single-colour mark drawn in place of the app's icon.
     let glyph: Glyph?
+    /// Asks to be shown beside the notch while the panel is closed.
+    let live: Bool
+    /// A time Notchbar counts to or from, in place of `text`.
+    let clock: Clock?
     /// After this the item is ignored, so a publisher that died doesn't leave stale data on show.
     let expires: Date?
+}
+
+/// A readout Notchbar keeps current itself, so a publisher needn't rewrite its file every second.
+enum Clock {
+    /// `duration`, when given, is the whole countdown's length, for a progress bar.
+    case countdown(to: Date, duration: TimeInterval?)
+    case elapsed(since: Date)
 }
 
 /// A publisher's own mark: the one it shows in the menu bar, usually.
@@ -60,6 +71,10 @@ final class PublishedStore {
         let tint: String?
         let symbol: String?
         let icon: String?
+        let live: Bool?
+        let endsAt: Double?
+        let startedAt: Double?
+        let duration: Double?
         let actions: [Button]?
         let ttl: Double?
 
@@ -144,6 +159,10 @@ final class PublishedStore {
                                            },
                                            glyph: Self.glyph(symbol: file.symbol, icon: file.icon,
                                                              file: url.lastPathComponent),
+                                           live: file.live ?? false,
+                                           clock: file.endsAt.map {
+                                               .countdown(to: Date(timeIntervalSince1970: $0), duration: file.duration)
+                                           } ?? file.startedAt.map { .elapsed(since: Date(timeIntervalSince1970: $0)) },
                                            expires: file.ttl.map { modified.addingTimeInterval($0) }))
             } catch {
                 Self.log.warning("\(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")

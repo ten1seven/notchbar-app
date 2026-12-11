@@ -34,6 +34,10 @@ such as `nordic.json`.
 | `tint` | no | Colour of the bar and of the glyph: a system colour name (`red`, `orange`, `yellow`, `green`, `mint`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `pink`, `gray`) or `#RRGGBB`. |
 | `symbol` | no | An SF Symbol name, such as `timer` or `eye.fill`, drawn in place of the app's icon. An unknown name is ignored. |
 | `icon` | no | A single-colour image, base64-encoded (PNG or PDF, 16 KB at most), used when `symbol` is absent or unknown. Only its transparency matters: it is drawn as a template. |
+| `live` | no | `true` asks for the item to sit beside the notch while the panel is closed. See "Beside the notch". |
+| `endsAt` | no | A time to count down to, in Unix seconds. Notchbar shows the time left in place of `text` and updates it every second. |
+| `startedAt` | no | A time to count up from, in Unix seconds, shown as hours and minutes. Ignored when `endsAt` is given. |
+| `duration` | no | With `endsAt`, the countdown's full length in seconds, which gives it a progress bar. |
 | `actions` | no | Up to two buttons on the card, each `{"title": "Pause", "url": "myapp://pause"}`. |
 | `ttl` | no | Seconds after the file's last modification at which the data is ignored. |
 
@@ -43,6 +47,25 @@ Hovering the notch shows one row of chips: each item's icon and `text`. Clicking
 chevron opens a grid with a card per item: `text` large, then the bar, then `detail`. A readout of
 up to eight characters gets a narrow card with two lines of `detail`; a longer one, or one with
 buttons, gets a wide card with one line. Items with no readout appear as icons only.
+
+### Beside the notch
+
+An item that publishes `"live": true` is shown in the menu bar row against the notch while the panel
+is closed: its glyph and readout, as an extension of the notch itself. Set it only while something is
+happening, such as a running timer, and clear it when that ends.
+
+- One item is shown at a time: the first, in menu bar order, that asks.
+- It goes on whichever side has room, the right first. The right belongs to menu bar items and the
+  left to the front app's menus, so the room changes as apps and items do.
+- If the glyph and readout don't fit on either side, the glyph alone is shown. If that doesn't fit
+  either, nothing is.
+- An item whose own menu bar item is visible isn't shown; it's already on screen.
+
+### Times
+
+A file can't be rewritten every second, so for a countdown or a running clock publish the time
+itself (`endsAt` or `startedAt`) and let Notchbar do the counting. Keep `text` as well, for a
+reader that doesn't know these fields. Rewrite the file only when the timer changes.
 
 ### Glyphs
 
