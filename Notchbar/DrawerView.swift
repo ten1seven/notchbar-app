@@ -354,7 +354,9 @@ private struct SoundBars: View {
                     let a = sin(t * (5.1 + Double(index) * 1.7) + Double(index) * 1.3)
                     let b = sin(t * (2.3 + Double(index) * 0.9) + Double(index) * 2.1)
                     let level = 0.25 + 0.75 * abs(a * 0.6 + b * 0.4)
-                    Capsule().fill(color).frame(width: 2, height: 3 + 9 * level)
+                    // White at the top of every bar, whatever its height, so a dim colour still reads.
+                    Capsule().fill(LinearGradient(colors: [.white, color], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 2, height: 3 + 9 * level)
                 }
             }
             .frame(width: CGFloat(Self.count) * 4 - 2, height: 12)
