@@ -3,6 +3,8 @@ import SwiftUI
 
 /// `Notchbar --snapshot <folder>` draws the glance strip and the open grid, with the menu bar's
 /// current contents, into PNG files and quits. For checking the design without watching the screen.
+/// Add `--items <folder>` to draw published files from that folder instead of the real ones, for
+/// pictures that are safe to share.
 @MainActor
 enum Snapshot {
     static func runIfRequested() -> Bool {
@@ -21,7 +23,11 @@ enum Snapshot {
                                                 notchLeftX: bounds.minX + (left.maxX - screen.frame.minX),
                                                 notchRightX: bounds.minX + (right.minX - screen.frame.minX))
         }
-        model.published = PublishedStore().load()
+        if let flag = arguments.firstIndex(of: "--items"), arguments.count > flag + 1 {
+            model.published = PublishedStore().load(from: URL(fileURLWithPath: arguments[flag + 1], isDirectory: true))
+        } else {
+            model.published = PublishedStore().load()
+        }
         // What the layout pass found, for reading alongside the pictures.
         let facts = """
         trusted: \(model.snapshot.trusted)

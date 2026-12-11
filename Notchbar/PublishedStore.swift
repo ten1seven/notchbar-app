@@ -183,10 +183,10 @@ final class PublishedStore {
         FSEventStreamRelease(stream)
     }
 
-    func load() -> [PublishedItem] {
+    func load(from directory: URL = PublishedStore.directory) -> [PublishedItem] {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
-        let urls = (try? fm.contentsOfDirectory(at: Self.directory, includingPropertiesForKeys: keys)) ?? []
+        let urls = (try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys)) ?? []
         var items: [PublishedItem] = []
         for url in urls.filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             let values = try? url.resourceValues(forKeys: Set(keys))
