@@ -3,6 +3,23 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.1.5</title>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>0.1.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 10:54:36 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>A smoother opening.</strong> Live items beside the notch stay where they are when it expands, and the strip and panel grow out from beneath them.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/notchbar-app/releases/download/v0.1.5/Notchbar.zip"
+        sparkle:edSignature="UMnA3SPGVqij7ZeObD8p3GQQBFZE5Q7ukJ2d8diPG+5ckVXYLUE05aoVWZVnBZYHXl1o+txz5vEvy7ETbvswAg=="
+        length="1802214"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.1.4</title>
       <sparkle:version>5</sparkle:version>
       <sparkle:shortVersionString>0.1.4</sparkle:shortVersionString>

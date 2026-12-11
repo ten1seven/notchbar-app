@@ -72,7 +72,7 @@ Placement decisions for the items beside the notch are logged:
 ## Releasing
 
 ```bash
-scripts/release.sh 0.1.4
+scripts/release.sh 0.1.5
 ```
 
 This bumps the version and build number (and commits that), builds for Apple silicon, signs with Developer ID and the hardened runtime, notarizes with the `notarytool-profile` keychain profile, staples, checks Gatekeeper, and Sparkle-signs `build/release/Notchbar.zip`. It prints the `edSignature` and `length` for the appcast and the remaining steps: add an `<item>` to `docs/appcast.xml`, commit, tag, `gh release create vX.Y.Z build/release/Notchbar.zip`, then push `main`. Every release uses the same zip name, so the website's `releases/latest/download/Notchbar.zip` link always gets the newest one. `--dry-run` builds, signs and zips the current version without notarizing or touching git.
