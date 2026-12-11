@@ -297,7 +297,12 @@ private struct RestingItem: View {
     var barsOnly = false
 
     /// Glyph plus the padding below.
-    static let compactWidth: CGFloat = 14 + 4 + 11
+    static func compactWidth(_ row: DrawerRow) -> CGFloat { iconSize(row) + 4 + 11 }
+    /// A picture, such as an album cover, is drawn larger than a glyph: it has detail to show.
+    static func iconSize(_ row: DrawerRow) -> CGFloat {
+        if case .picture = row.glyph { return 20 }
+        return 14
+    }
     /// The sound bars are slighter than a glyph, so they are packed tighter and may sit closer to
     /// the menu bar's next item: they fit where an item would not.
     static let barsWidth: CGFloat = 14 + 4 + 8
@@ -308,7 +313,7 @@ private struct RestingItem: View {
             if barsOnly {
                 SoundBars(color: .white)
             } else {
-                RowIcon(row: row, size: 14)
+                RowIcon(row: row, size: Self.iconSize(row))
             }
             if !barsOnly, !compact, !row.restingReadout(at: .now).isEmpty {
                 TimelineView(.periodic(from: .now, by: row.restingTicks ? 1 : 3600)) { context in
@@ -463,7 +468,7 @@ struct DrawerView: View {
             guard natural > 0 else { continue }
             // Until the left has been measured, don't settle for the glyph alone: the readout may
             // fit there, and the item would hop across a moment later.
-            let widths = model.snapshot.freeLeftOfNotch == nil ? [natural] : [natural, RestingItem.compactWidth]
+            let widths = model.snapshot.freeLeftOfNotch == nil ? [natural] : [natural, RestingItem.compactWidth(row)]
             // A side to itself, in either form, before sharing one.
             place: for sharing in [false, true] {
                 for width in widths {
