@@ -58,6 +58,20 @@ enum PanelMode {
     case glance
     /// The card grid, on click.
     case open
+    /// One app's alert, opened by Notchbar itself for a few seconds.
+    case moment
+}
+
+/// An alert on show: the app it came from, its line and its buttons.
+struct Moment {
+    /// The published file's name, which is what muting goes by.
+    let source: String
+    let row: DrawerRow
+    let text: String
+    /// The quieter second line: the app's name and what it has to add.
+    let detail: String
+    let buttons: [PublishedButton]
+    let sticky: Bool
 }
 
 final class DrawerModel: ObservableObject {
@@ -73,6 +87,23 @@ final class DrawerModel: ObservableObject {
     @Published var snapshot = LayoutSnapshot()
     @Published var published: [PublishedItem] = []
     @Published var notchSize = CGSize(width: 185, height: 32)
+    /// What `.moment` shows.
+    @Published var moment: Moment?
+    /// Published file names whose alerts the user has turned off.
+    @Published var mutedAlerts: [String] = UserDefaults.standard.stringArray(forKey: "mutedAlerts") ?? [] {
+        didSet { UserDefaults.standard.set(mutedAlerts, forKey: "mutedAlerts") }
+    }
+
+    func moment(for p: PublishedItem) -> Moment? {
+        guard let alert = p.alert else { return nil }
+        let app = p.bundleId.flatMap(AppInfo.lookup)
+        let row = Self.row(id: "moment-\(p.name)", name: p.title ?? app?.name ?? p.name, icon: app?.icon,
+                           text: p.text, item: nil, published: p)
+        let extra = alert.detail ?? row.readout(at: Date())
+        return Moment(source: p.name, row: row, text: alert.text,
+                      detail: extra.isEmpty ? row.name : "\(row.name) · \(extra)",
+                      buttons: alert.buttons, sticky: alert.sticky)
+    }
     /// Size of the black shape as laid out, notch included. The controller watches the mouse against it.
     var shapeSize = CGSize(width: 185, height: 32)
 
@@ -107,7 +138,7 @@ final class DrawerModel: ObservableObject {
         return rows
     }
 
-    private static func row(id: String, name: String, icon: NSImage?, text: String, item: BarItem?,
+    static func row(id: String, name: String, icon: NSImage?, text: String, item: BarItem?,
                             published p: PublishedItem?) -> DrawerRow {
         DrawerRow(id: id, name: name, icon: icon, text: text, detail: p?.detail, item: item, action: p?.action,
                   progress: p?.progress ?? percent(in: text), tint: p?.tint.flatMap(Color.init(named:)),
@@ -319,30 +350,22 @@ struct DrawerView: View {
     @State private var restingContentWidth: CGFloat = 0
 
     /// The item to show beside the notch right now, and on which side: only while closed, and only
-    /// where the menu bar has room. The left is tried first: macOS packs menu bar items up against
-    /// the notch's right edge, so the right rarely has room and loses it whenever an item grows.
-    /// Once shown, the item stays on its side for as long as it fits there in any form, so it
-    /// doesn't jump across the notch when the bar shifts.
-    ///
-    /// When neither side fits the glyph and readout, the glyph alone is tried, so a crowded bar
-    /// still shows that something is running.
+    /// where the menu bar has room. A side that fits the glyph and readout beats one that fits the
+    /// glyph alone. Between equals the item stays where it is, and otherwise goes right: the room
+    /// there depends on the menu bar's items, which seldom change, where the room on the left
+    /// changes with every switch of app.
     private var resting: (row: DrawerRow, onLeft: Bool, width: CGFloat)? {
         // `shownMode` only returns to collapsed once the panel has finished folding into the notch.
         guard model.mode == .collapsed, shownMode == .collapsed, restingContentWidth > 0,
               let row = model.restingRow else { return nil }
         let right = model.snapshot.freeRightOfNotch ?? 0, left = model.snapshot.freeLeftOfNotch ?? 0
-        let widths = [restingContentWidth, RestingItem.compactWidth]
-        func fit(onLeft: Bool) -> CGFloat? {
-            widths.first { $0 + DrawerModel.restingMargin <= (onLeft ? left : right) }
+        let sides = model.restingWidth > 0 && model.restingOnLeft ? [true, false] : [false, true]
+        for width in [restingContentWidth, RestingItem.compactWidth] {
+            for onLeft in sides where width + DrawerModel.restingMargin <= (onLeft ? left : right) {
+                return (row, onLeft, width)
+            }
         }
-        // Shown already: it keeps its side or hides. It never crosses the notch.
-        if model.restingWidth > 0 {
-            return fit(onLeft: model.restingOnLeft).map { (row, model.restingOnLeft, $0) }
-        }
-        // The right is used only when the left is known to be too small, not when it's unknown.
-        guard model.snapshot.freeLeftOfNotch != nil else { return nil }
-        if let width = fit(onLeft: true) { return (row, true, width) }
-        return fit(onLeft: false).map { (row, false, $0) }
+        return nil
     }
 
     var body: some View {
@@ -450,7 +473,9 @@ struct DrawerView: View {
 
     @ViewBuilder private var content: some View {
         let rows = model.rows
-        if !model.snapshot.trusted {
+        if shownMode == .moment, let moment = model.moment {
+            MomentView(moment: moment, model: model).transition(.opacity)
+        } else if !model.snapshot.trusted {
             VStack(spacing: 6) {
                 Text("Notchbar needs Accessibility access to read the menu bar.").foregroundStyle(secondary)
                 Button("Open Accessibility Settings") {
@@ -521,6 +546,58 @@ private struct GlanceStrip: View {
             .accessibilityLabel("Show all")
         }
         .padding(8)
+    }
+}
+
+/// One app's alert: its glyph on a tile, the line, a quieter line naming the app, and its buttons.
+/// The last button is the one to press, so it is drawn as the primary.
+private struct MomentView: View {
+    let moment: Moment
+    @ObservedObject var model: DrawerModel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { if let url = moment.row.action { model.onOpenURL(url) } } label: {
+                HStack(spacing: 12) {
+                    RowIcon(row: moment.row, size: 18)
+                        .frame(width: 36, height: 36)
+                        .background(surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(moment.text).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                        Text(moment.detail).font(.system(size: 12)).foregroundStyle(secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .allowsHitTesting(moment.row.action != nil)
+            .accessibilityLabel("\(moment.text). \(moment.detail)")
+            HStack(spacing: 6) {
+                ForEach(moment.buttons) { button in
+                    let primary = button.id == moment.buttons.last?.id
+                    Button(button.title) {
+                        if let url = button.url { model.onOpenURL(url) } else { model.mode = .collapsed }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(primary ? .black : .white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 30)
+                    .background(primary ? Color(white: 0.96) : Color(white: 0.17),
+                                in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(width: 470)
+        .contextMenu {
+            Button("Stop Alerts from \(moment.row.name)") {
+                model.mutedAlerts.append(moment.source)
+                model.mode = .collapsed
+            }
+        }
     }
 }
 
@@ -605,6 +682,13 @@ private struct OpenPanel: View {
                     ForEach(quiet) { row in Chip(row: row) { model.onActivate(row) } }
                 }
                 Spacer()
+                if !model.mutedAlerts.isEmpty {
+                    Button("Unmute alerts (\(model.mutedAlerts.count))") { model.mutedAlerts = [] }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11))
+                        .foregroundStyle(secondary)
+                        .padding(.trailing, 10)
+                }
                 Button("Quit Notchbar") { NSApp.terminate(nil) }
                     .buttonStyle(.plain)
                     .font(.system(size: 11))
@@ -631,7 +715,7 @@ private struct Card: View {
                 Text(row.name).font(.system(size: 11, weight: .medium)).foregroundStyle(secondary).lineLimit(1)
                 Spacer(minLength: 4)
                 ForEach(row.buttons) { button in
-                    Button(button.title) { model.onOpenURL(button.url) }
+                    Button(button.title) { if let url = button.url { model.onOpenURL(url) } }
                         .buttonStyle(.plain)
                         .font(.system(size: 11, weight: .semibold))
                         .padding(.horizontal, 8)

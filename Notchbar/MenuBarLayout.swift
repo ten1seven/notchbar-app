@@ -61,6 +61,9 @@ enum MenuBarLayout {
     /// UserDefaults key for the last complete inventory, as [bundle identifier: bar position].
     private static let savedInventoryKey = "savedInventory"
 
+    /// Snapshot mode only: what the notch display's menu bar holds, for diagnosing measurements.
+    static var trace: [String]?
+
     static func read(notchScreen: CGRect, notchLeftX: CGFloat, notchRightX: CGFloat) -> LayoutSnapshot {
         guard AXIsProcessTrusted() else { return LayoutSnapshot(trusted: false) }
         var snap = LayoutSnapshot()
@@ -81,7 +84,7 @@ enum MenuBarLayout {
         var clickFrames: [pid_t: CGRect] = [:]
         var notchGroups: [(pid: pid_t, frame: CGRect)] = []
         var foundNotchWindow = false, foundOtherWindow = false
-        var firstRightOfNotch = CGFloat.infinity
+        var rightOfNotch: [CGFloat] = []
 
         // Pass 1: MenuBarAgent's per-display windows. Named groups only exist on inactive displays.
         for window in AX.children(agentEl) where AX.role(window) == "AXWindow" {
@@ -89,9 +92,12 @@ enum MenuBarLayout {
             let isNotch = notchScreen.contains(CGPoint(x: wf.midX, y: wf.minY + 1))
             if isNotch { foundNotchWindow = true } else { foundOtherWindow = true }
             for child in AX.children(window) {
-                if isNotch, let f = AX.frame(child), f.minX >= notchRightX - 1 {
-                    firstRightOfNotch = min(firstRightOfNotch, f.minX)
+                if isNotch, trace != nil {
+                    let f = AX.frame(child)
+                    let app = AX.firstDescendant(of: child, role: "AXApplication", depth: 2).map { AX.string($0, kAXTitleAttribute) } ?? ""
+                    trace?.append("\(AX.role(child)) x=\(f.map { Int($0.minX - notchScreen.minX) } ?? -1) w=\(f.map { Int($0.width) } ?? -1) \(AX.string(child, kAXIdentifierAttribute)) \(AX.string(child, kAXTitleAttribute)) \(app)")
                 }
+                if isNotch, let f = AX.frame(child), f.minX >= notchRightX - 1 { rightOfNotch.append(f.minX) }
                 let role = AX.role(child)
                 // The same button reads "…-indicator" when collapsed and "…-indicator-expanded" when open.
                 let identifier = role == "AXButton" ? AX.string(child, kAXIdentifierAttribute) : ""
@@ -123,8 +129,11 @@ enum MenuBarLayout {
                 snap.freeLeftOfNotch = (notchLeftX - notchScreen.minX) - (last.maxX - CGDisplayBounds(display).minX)
             }
         }
-        if firstRightOfNotch.isFinite { snap.freeRightOfNotch = firstRightOfNotch - notchRightX }
-        let cutoff = snap.overflowIndicator.flatMap(AX.frame)?.maxX ?? notchRightX
+        let indicatorFrame = snap.overflowIndicator.flatMap(AX.frame)
+        // Hidden items are parked, undrawn, in a stack that ends at the overflow indicator and can
+        // reach back to the notch. Only the indicator and what lies right of it is on screen.
+        if let first = indicatorFrame?.minX ?? rightOfNotch.min() { snap.freeRightOfNotch = first - notchRightX }
+        let cutoff = indicatorFrame?.maxX ?? notchRightX
         var visible = Set(notchGroups.filter { $0.frame.minX >= cutoff - 1 }.map(\.pid))
 
         // Pass 2: each app's own items. Frames here are on the active display, and titles are live.

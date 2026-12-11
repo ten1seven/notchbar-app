@@ -1,3 +1,4 @@
+import os
 import AppKit
 import SwiftUI
 
@@ -23,6 +24,17 @@ final class NotchPanelController {
     private var mouseMonitor: Any?
     private var refreshing = false
 
+    // Moments. An alert is shown once per id; `seenAlerts` maps a published file's name to the last
+    // id seen from it, and is saved so a relaunch doesn't replay old alerts.
+    private var seenAlerts = UserDefaults.standard.dictionary(forKey: "seenAlerts") as? [String: String] ?? [:]
+    private var lastMoment: [String: Date] = [:]
+    private var momentDeadline = Date.distantPast
+    /// An alert that arrived while the panel was in use, shown when it closes if it is still fresh.
+    private var waiting: (item: PublishedItem, since: Date)?
+    private static let momentHold: TimeInterval = 5
+    /// The least time between two moments from one app.
+    private static let momentSpacing: TimeInterval = 30
+
     // Geometry of the notch display. `notchRect` is AppKit coordinates; the others are CoreGraphics.
     private var notchRect = CGRect.zero
     private var notchScreenCG = CGRect.zero
@@ -46,12 +58,15 @@ final class NotchPanelController {
         }
         published.onChange = { [weak self] items in
             self?.model.published = items
+            self?.noteAlerts(in: items, presenting: true)
             // An app that just published has often just resized its menu bar item too. Re-read
             // the bar now, and again once it has settled.
             self?.refresh()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.refresh() }
         }
         model.published = published.load()
+        // Whatever is already published at launch is old news.
+        noteAlerts(in: model.published, presenting: false)
         // The space beside the notch depends on the front app's menus.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
@@ -75,6 +90,7 @@ final class NotchPanelController {
     /// Finds the notch display and places the panel on it. Hides the panel if there is none.
     private func configure() {
         collapse()
+        defer { Self.setCanPresent(panel != nil) }
         guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }),
               let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
               let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
@@ -100,6 +116,18 @@ final class NotchPanelController {
         refresh()
     }
 
+    /// A marker file beside the items folder, present while Notchbar has a notch to show moments
+    /// on. A publisher that would otherwise show its own alert checks for it (and that Notchbar is
+    /// running) before leaving the job to a sticky moment.
+    static func setCanPresent(_ can: Bool) {
+        let marker = PublishedStore.directory.deletingLastPathComponent().appendingPathComponent("presenting")
+        if can {
+            if !FileManager.default.fileExists(atPath: marker.path) { FileManager.default.createFile(atPath: marker.path, contents: nil) }
+        } else {
+            try? FileManager.default.removeItem(at: marker)
+        }
+    }
+
     private func makePanel() -> NotchPanel {
         let panel = NotchPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                backing: .buffered, defer: false)
@@ -116,13 +144,66 @@ final class NotchPanelController {
         return panel
     }
 
+    /// Records each alert's id, and presents the ones not seen before.
+    private func noteAlerts(in items: [PublishedItem], presenting: Bool) {
+        var fresh: [PublishedItem] = []
+        for item in items {
+            guard let alert = item.alert, seenAlerts[item.name] != alert.id else { continue }
+            seenAlerts[item.name] = alert.id
+            fresh.append(item)
+        }
+        guard !fresh.isEmpty else { return }
+        UserDefaults.standard.set(seenAlerts, forKey: "seenAlerts")
+        // One at a time; a burst from several apps shows the first.
+        if presenting, let item = fresh.first { present(item) }
+    }
+
+    /// Opens the notch on an alert, unless something says this isn't the time.
+    private func present(_ item: PublishedItem) {
+        let now = Date()
+        let log = Logger(subsystem: "com.jeremyfields.Notchbar", category: "moments")
+        let reason: String? = if panel == nil { "no notch display" }
+            else if model.mutedAlerts.contains(item.name) { "muted" }
+            else if !(item.expires.map({ $0 > now }) ?? true) { "expired" }
+            // A sticky alert is one its app is relying on Notchbar to deliver, so only muting stops it.
+            else if item.alert?.sticky == true { nil }
+            else if !(lastMoment[item.name].map({ now.timeIntervalSince($0) >= Self.momentSpacing }) ?? true) { "too soon after the last one" }
+            // Not over a full-screen app: a film, a presentation, a game.
+            else if NSApp.currentSystemPresentationOptions.contains(.fullScreen) { "full screen" }
+            else { nil }
+        guard reason == nil, let moment = model.moment(for: item) else {
+            log.notice("\(item.name, privacy: .public): not shown (\(reason ?? "no alert", privacy: .public))")
+            return
+        }
+        guard let panel, model.mode == .collapsed else {
+            log.notice("\(item.name, privacy: .public): waiting for the panel to close")
+            waiting = (item, now)
+            return
+        }
+        log.notice("\(item.name, privacy: .public): shown")
+        lastMoment[item.name] = now
+        momentDeadline = moment.sticky ? .distantFuture : now.addingTimeInterval(Self.momentHold)
+        model.moment = moment
+        model.mode = .moment
+        panel.ignoresMouseEvents = false
+        watchForExit()
+    }
+
     private func expand() {
         guard let panel, model.mode == .collapsed else { return }
         model.mode = .glance
         panel.ignoresMouseEvents = false
         refresh()
+        watchForExit()
+    }
+
+    /// Closes the panel once the cursor is away from it. A moment also stays for its few seconds.
+    private func watchForExit() {
+        exitTimer?.invalidate()
         exitTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             guard let self else { return }
+            if self.model.mode == .collapsed { return self.collapse() }
+            if self.model.mode == .moment, Date() < self.momentDeadline { return }
             // The shape's bounding box, which includes the notch it hangs from.
             let size = self.model.shapeSize
             let visible = CGRect(x: self.notchRect.midX - size.width / 2, y: self.notchRect.maxY - size.height,
@@ -136,6 +217,11 @@ final class NotchPanelController {
         exitTimer = nil
         model.mode = .collapsed
         panel?.ignoresMouseEvents = true
+        // An alert that arrived while the panel was in use gets its turn, if it's still news.
+        if let waiting, Date().timeIntervalSince(waiting.since) < 20 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.present(waiting.item) }
+        }
+        waiting = nil
     }
 
     /// Re-reads the menu bar off the main thread; Accessibility calls can block on slow apps.

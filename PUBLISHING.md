@@ -38,6 +38,7 @@ such as `nordic.json`.
 | `endsAt` | no | A time to count down to, in Unix seconds. Notchbar shows the time left in place of `text` and updates it every second. |
 | `startedAt` | no | A time to count up from, in Unix seconds, shown as hours and minutes. Ignored when `endsAt` is given. |
 | `duration` | no | With `endsAt`, the countdown's full length in seconds, which gives it a progress bar. |
+| `alert` | no | Something worth interrupting for: `{"id", "text", "actions"}`. See "Moments". |
 | `actions` | no | Up to two buttons on the card, each `{"title": "Pause", "url": "myapp://pause"}`. |
 | `ttl` | no | Seconds after the file's last modification at which the data is ignored. |
 
@@ -55,11 +56,49 @@ is closed: its glyph and readout, as an extension of the notch itself. Set it on
 happening, such as a running timer, and clear it when that ends.
 
 - One item is shown at a time: the first, in menu bar order, that asks.
-- It goes on whichever side has room, the left first, and stays on that side while it fits. The right belongs to menu bar items and the
+- It goes on a side with room for the glyph and readout, the right first, and stays there while
+  that holds. The right belongs to menu bar items and the
   left to the front app's menus, so the room changes as apps and items do.
 - If the glyph and readout don't fit on either side, the glyph alone is shown. If that doesn't fit
   either, nothing is.
 - An item whose own menu bar item is visible isn't shown; it's already on screen.
+
+### Moments
+
+An `alert` makes Notchbar open by itself for about five seconds. It shows the item's glyph, the
+alert's `text`, a quieter line with the app's name and the alert's `detail` (or the item's readout,
+if there is no detail), and up to two buttons. It then closes, unless the cursor is on it.
+Clicking the line opens the item's `action`.
+
+```json
+"alert": {
+  "id": "run-8841",
+  "text": "3 checks failing on main",
+  "detail": "2 to review",
+  "actions": [{ "title": "Open", "url": "myapp://run/8841" }]
+}
+```
+
+- `id` names the occurrence. Each id is shown once, however often the file is rewritten, and an
+  alert already in the file when Notchbar starts is not shown. Leave the alert in the file; change
+  the `id` for the next one.
+- `actions` are a `title` and a `url`. A button with no `url` just closes the moment. The last
+  button is drawn as the one to press.
+- Use it sparingly: a timer finishing, a build failing, a limit crossed. Not routine updates.
+- Notchbar may not show it: one app gets at most one moment every 30 seconds, none are shown over
+  a full-screen app, and the user can silence an app by right-clicking its moment. An alert that
+  arrives while the panel is in use is shown when it closes, if that is within 20 seconds.
+
+#### Standing in for an app's own alert
+
+`"sticky": true` keeps the moment up until a button is pressed, and exempts it from the rate limit
+and the full-screen rule. It is for an alert the app would otherwise show itself and is leaving to
+Notchbar, such as a timer running out.
+
+Before leaving it to Notchbar, check that Notchbar can show it: it must be running, and the file
+`~/Library/Application Support/Notchbar/presenting` must exist. Notchbar keeps that file there
+only while it has a notch to draw on, so with the laptop closed and docked the app should fall
+back to its own alert. Muting still applies, so keep any sound in the app.
 
 ### Times
 

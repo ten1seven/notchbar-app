@@ -16,6 +16,7 @@ enum Snapshot {
            let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID {
             let bounds = CGDisplayBounds(id)
             model.notchSize = CGSize(width: right.minX - left.maxX, height: screen.safeAreaInsets.top)
+            MenuBarLayout.trace = ["notch right edge x=\(Int(right.minX - screen.frame.minX))"]
             model.snapshot = MenuBarLayout.read(notchScreen: bounds,
                                                 notchLeftX: bounds.minX + (left.maxX - screen.frame.minX),
                                                 notchRightX: bounds.minX + (right.minX - screen.frame.minX))
@@ -30,11 +31,16 @@ enum Snapshot {
         free left of notch: \(model.snapshot.freeLeftOfNotch.map { "\(Int($0))pt" } ?? "unknown")
         free right of notch: \(model.snapshot.freeRightOfNotch.map { "\(Int($0))pt" } ?? "unknown")
         resting item: \(model.restingRow?.name ?? "none")
+        \((MenuBarLayout.trace ?? []).joined(separator: "\n"))
         """
         try? facts.write(to: folder.appendingPathComponent("layout.txt"), atomically: true, encoding: .utf8)
 
         for (mode, name) in [(PanelMode.collapsed, "rest"), (.glance, "glance"), (.open, "open"),
-                             (.collapsed, "rest-roomy")] {
+                             (.collapsed, "rest-roomy"), (.moment, "moment")] {
+            if mode == .moment {
+                model.moment = model.published.lazy.compactMap(model.moment(for:)).first
+                if model.moment == nil { continue }
+            }
             model.mode = mode
             // The resting item as it looks when the menu bar has room for all of it.
             if name == "rest-roomy" { model.snapshot.freeRightOfNotch = 400 }

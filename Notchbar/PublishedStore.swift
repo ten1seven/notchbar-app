@@ -24,6 +24,8 @@ struct PublishedItem {
     let live: Bool
     /// A time Notchbar counts to or from, in place of `text`.
     let clock: Clock?
+    /// Something worth interrupting for, shown once.
+    let alert: PublishedAlert?
     /// After this the item is ignored, so a publisher that died doesn't leave stale data on show.
     let expires: Date?
 }
@@ -43,10 +45,23 @@ enum Glyph {
     case image(NSImage)
 }
 
+/// A moment: one line, and up to two buttons, that Notchbar opens by itself to show.
+struct PublishedAlert {
+    /// Names this occurrence. Notchbar shows each id once, however often the file is rewritten.
+    let id: String
+    let text: String
+    /// A second, quieter line. Without it the item's own readout is used.
+    let detail: String?
+    let buttons: [PublishedButton]
+    /// Stays until answered, for something that mustn't be missed.
+    let sticky: Bool
+}
+
 struct PublishedButton: Identifiable {
     var id: String { title }
     let title: String
-    let url: URL
+    /// Nil on a moment's button that only closes it.
+    let url: URL?
 }
 
 /// Watches `~/Library/Application Support/Notchbar/items/` for `*.json` files.
@@ -76,11 +91,20 @@ final class PublishedStore {
         let startedAt: Double?
         let duration: Double?
         let actions: [Button]?
+        let alert: Alert?
         let ttl: Double?
+
+        struct Alert: Decodable {
+            let id: String
+            let text: String
+            let detail: String?
+            let sticky: Bool?
+            let actions: [Button]?
+        }
 
         struct Button: Decodable {
             let title: String
-            let url: String
+            let url: String?
         }
     }
 
@@ -163,6 +187,16 @@ final class PublishedStore {
                                            clock: file.endsAt.map {
                                                .countdown(to: Date(timeIntervalSince1970: $0), duration: file.duration)
                                            } ?? file.startedAt.map { .elapsed(since: Date(timeIntervalSince1970: $0)) },
+                                           alert: file.alert.flatMap { alert in
+                                               alert.id.isEmpty || alert.text.isEmpty ? nil : PublishedAlert(
+                                                   id: alert.id, text: alert.text, detail: alert.detail,
+                                                   // A button with no url closes the moment; one whose url is refused is dropped.
+                                                   buttons: (alert.actions ?? []).prefix(2).compactMap { button in
+                                                       let url = Self.actionURL(button.url)
+                                                       return button.url == nil || url != nil ? PublishedButton(title: button.title, url: url) : nil
+                                                   },
+                                                   sticky: alert.sticky ?? false)
+                                           },
                                            expires: file.ttl.map { modified.addingTimeInterval($0) }))
             } catch {
                 Self.log.warning("\(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
