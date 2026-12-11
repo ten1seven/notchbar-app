@@ -297,7 +297,11 @@ private struct RestingItem: View {
     var barsOnly = false
 
     /// Glyph plus the padding below.
-    static func compactWidth(_ row: DrawerRow) -> CGFloat { iconSize(row) + 4 + 11 }
+    static func compactWidth(_ row: DrawerRow) -> CGFloat { iconSize(row) + inner(row) + outer(row) }
+    /// A picture sits the same distance from the edge of the black as from its top and bottom.
+    private static func isPicture(_ row: DrawerRow) -> Bool { if case .picture = row.glyph { return true }; return false }
+    static func outer(_ row: DrawerRow) -> CGFloat { isPicture(row) ? 6 : 11 }
+    static func inner(_ row: DrawerRow) -> CGFloat { isPicture(row) ? 6 : 4 }
     /// A picture, such as an album cover, is drawn larger than a glyph: it has detail to show.
     static func iconSize(_ row: DrawerRow) -> CGFloat {
         if case .picture = row.glyph { return 20 }
@@ -326,8 +330,8 @@ private struct RestingItem: View {
         }
         .foregroundStyle(.white)
         // The wider padding faces away from the notch.
-        .padding(.leading, onLeft ? (barsOnly ? 8 : 11) : 4)
-        .padding(.trailing, onLeft ? 4 : (barsOnly ? 8 : 11))
+        .padding(.leading, barsOnly ? (onLeft ? 8 : 4) : onLeft ? Self.outer(row) : Self.inner(row))
+        .padding(.trailing, barsOnly ? (onLeft ? 4 : 8) : onLeft ? Self.inner(row) : Self.outer(row))
         .frame(height: height)
         .fixedSize()
         .accessibilityElement(children: .ignore)
