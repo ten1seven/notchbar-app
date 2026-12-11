@@ -28,7 +28,7 @@ final class CalendarWidget: ObservableObject {
     /// Called with the widget's items (one, or none) whenever they change.
     var onChange: ([PublishedItem]) -> Void = { _ in }
 
-    private let store = EKEventStore()
+    private var store = EKEventStore()
     private var timer: Timer?
     private var observer: NSObjectProtocol?
 
@@ -41,6 +41,8 @@ final class CalendarWidget: ObservableObject {
         access = EKEventStore.authorizationStatus(for: .event)
         stop()
         guard isEnabled, hasAccess else { onChange([]); return }
+        // A store made before access was granted goes on returning nothing, so start from a new one.
+        store = EKEventStore()
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.publish() }
         }
