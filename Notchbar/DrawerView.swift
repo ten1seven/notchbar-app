@@ -297,9 +297,15 @@ private struct RestingItem: View {
     /// Glyph plus the padding below.
     static let compactWidth: CGFloat = 14 + 4 + 11
 
+    /// Music that is playing gets a few moving bars beside its cover, where there is room.
+    private var showsBars: Bool { !compact && row.media?.playing == true }
+
     var body: some View {
         HStack(spacing: 5) {
+            // The bars sit on the side away from the notch.
+            if showsBars, onLeft { SoundBars(color: row.tint ?? .white) }
             RowIcon(row: row, size: 14)
+            if showsBars, !onLeft { SoundBars(color: row.tint ?? .white) }
             if !compact, !row.restingReadout(at: .now).isEmpty {
                 TimelineView(.periodic(from: .now, by: row.restingTicks ? 1 : 3600)) { context in
                     Text(row.restingReadout(at: context.date))
@@ -319,7 +325,32 @@ private struct RestingItem: View {
         .accessibilityLabel("\(row.name), \(row.restingReadout(at: .now))")
     }
 }
+/// A small level meter for music that is playing. The bars move on their own: Notchbar can't hear
+/// the audio, so this shows that something is playing, not what it sounds like.
+private struct SoundBars: View {
+    let color: Color
+    private static let count = 4
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 24)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(0..<Self.count, id: \.self) { index in
+                    // Two sines at unrelated speeds per bar, so the pattern doesn't visibly repeat.
+                    let a = sin(t * (5.1 + Double(index) * 1.7) + Double(index) * 1.3)
+                    let b = sin(t * (2.3 + Double(index) * 0.9) + Double(index) * 2.1)
+                    let level = 0.25 + 0.75 * abs(a * 0.6 + b * 0.4)
+                    Capsule().fill(color).frame(width: 2, height: 3 + 9 * level)
+                }
+            }
+            .frame(width: CGFloat(Self.count) * 4 - 2, height: 12)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 private let surface = Color(white: 0.11)
+private let quietSurface = Color(white: 0.24)
 
 /// The notch and the popout below it, drawn as one shape so they move as one thing.
 ///
@@ -764,7 +795,8 @@ private struct Chip: View {
             .frame(height: 32)
             .frame(maxWidth: 190)
             .fixedSize()
-            .background(row.isLive ? surface : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            // An icon-only item sits on a lighter pill, so a dark icon still shows against the black.
+            .background(row.isLive ? surface : quietSurface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 if hovering { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.1)) }
             }
@@ -1199,9 +1231,8 @@ private struct RowIcon: View {
                     .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
             case nil:
                 if let icon = row.icon {
-                    // An item with nothing to read is background: its app icon is drawn quietly, so
-                    // it doesn't compete with the glyphs of items that have something to say.
-                    Image(nsImage: icon).resizable().saturation(row.isLive ? 1 : 0).opacity(row.isLive ? 1 : 0.7)
+                    // In full colour: a grey app icon at this size is hard to tell from the next.
+                    Image(nsImage: icon).resizable()
                 } else {
                     Image(systemName: "dot.radiowaves.left.and.right").resizable().scaledToFit()
                         .foregroundStyle(row.tint ?? secondary)
