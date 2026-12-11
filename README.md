@@ -35,11 +35,11 @@ Requires Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The Xcode 
 scripts/install.sh
 ```
 
-This generates the project, builds a Release copy signed with your Apple Development certificate, replaces `/Applications/Notchbar.app` and launches it.
+This generates the project, builds a Release copy, replaces `/Applications/Notchbar.app` and launches it. With a Developer ID certificate for the team in the keychain, the installed copy is re-signed with it, as releases are, so a source build and a downloaded one share the same Accessibility grant. Without one, it keeps the Apple Development signature.
 
 Notchbar has no Dock icon or menu bar item. To reach Settings (launch at login, the Accessibility status, Quit), use the cog in the open panel, or open Notchbar again while it's running.
 
-Keep the signing identity the same between builds. macOS ties the Accessibility grant to it, and a differently signed copy has to be allowed again. That includes switching between a source build and the downloaded release.
+macOS ties the Accessibility grant to the signing identity, and a differently signed copy has to be allowed again. That is why the install script matches the release's signature when it can. An installed source build also updates itself like any other copy, so a newer release will replace it.
 
 ## Developing
 
