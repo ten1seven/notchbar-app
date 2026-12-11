@@ -1041,6 +1041,7 @@ private struct MediaCard: View {
             }
             .frame(width: 76, height: 76)
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -1251,6 +1252,9 @@ private struct RowIcon: View {
                 Image(nsImage: image).resizable().scaledToFill()
                     .frame(width: size, height: size)
                     .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+                    // A hairline inside the edge, so a dark cover still reads against the black.
+                    .overlay(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                        .strokeBorder(.white.opacity(0.28), lineWidth: 0.75))
             case nil:
                 if let icon = row.icon {
                     // In full colour: a grey app icon at this size is hard to tell from the next.
