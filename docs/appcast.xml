@@ -3,6 +3,23 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.1.3</title>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>0.1.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 10:37:37 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li>The open panel no longer bounces when its cards already fit.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/notchbar-app/releases/download/v0.1.3/Notchbar.zip"
+        sparkle:edSignature="s5IOIdthWsD9LpRSiofdkP1RJXpgEXSRtIIp2Wahl1oTMVVHI3DwZ7YZNT5wku/ZCVCv9wgAL56Gw29342l7Bw=="
+        length="1801349"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.1.2</title>
       <sparkle:version>3</sparkle:version>
       <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
