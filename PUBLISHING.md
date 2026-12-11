@@ -67,7 +67,8 @@ happening, such as a running timer, and clear it when that ends.
 - Placement follows the room in the menu bar, which Notchbar measures again every ten seconds
   and whenever the front app or a published file changes. The right belongs to menu bar items and
   the left to the front app's menus, so the room changes as apps and items do.
-- An item goes on a side with room for its glyph and readout, the right first. If neither side has
+- An item goes on a side with room for its glyph and readout, the right first. (The Now Playing
+  widget's cover is the exception: it goes left first, with its sound bars on the right.) If neither side has
   that, it is shown as its glyph alone, the right first again. If that doesn't fit either, it
   isn't shown.
 - An item keeps its spot for as long as it fits. It needs a few points to spare before it moves

@@ -468,7 +468,9 @@ struct DrawerView: View {
             place: for sharing in [false, true] {
                 for width in widths {
                     let compact = width < natural
-                    for onLeft in [false, true] where placed[onLeft]!.isEmpty != sharing {
+                    // The album cover has a home side, the left, where there is nearly always room;
+                    // on the right it would hop across whenever that side gained or lost a few points.
+                    for onLeft in (row.media != nil ? [true, false] : [false, true]) where placed[onLeft]!.isEmpty != sharing {
                         // Staying put only has to fit. Moving, or changing between readout and
                         // glyph, needs a little to spare, so an item at the edge of fitting doesn't
                         // hop back and forth as the menu bar's items change width by a point or two.
