@@ -1,6 +1,6 @@
 # Notchbar
 
-[Website](https://ten1seven.github.io/notchbar-app/) · [Publishing guide](PUBLISHING.md) · macOS 15 or later, on a MacBook with a notch. An early preview: there is no download yet, so you build it yourself.
+**[Download](https://github.com/ten1seven/notchbar-app/releases/latest/download/Notchbar.zip)** · [Website](https://ten1seven.github.io/notchbar-app/) · [Publishing guide](PUBLISHING.md) · macOS 15 or later, on a MacBook with a notch. Signed and notarized. An early preview: it doesn't update itself yet.
 
 When menu bar items don't fit beside a MacBook's notch, macOS stops drawing them. Notchbar turns the notch into a place to find them again, with live readouts, buttons and alerts from apps that publish to it.
 
@@ -23,7 +23,11 @@ An app or script writes a small JSON file into `~/Library/Application Support/No
 
 These apps publish today: [Menubar Timer](https://github.com/ten1seven/menubar-countdown-timer), [Awake](https://github.com/ten1seven/awake-app), [Nordic Conditions](https://github.com/ten1seven/nordic-conditions-app), [GitHub Status](https://github.com/ten1seven/github-status-app), [Vercel Status](https://github.com/ten1seven/vercel-status-app), [Claude Usage](https://github.com/ten1seven/claude-usage-app), [Meili Status](https://github.com/ten1seven/meili-status) and [Yield](https://github.com/vigetlabs/yield-app).
 
-## Build and install
+## Install
+
+Download `Notchbar.zip` from the [latest release](https://github.com/ten1seven/notchbar-app/releases/latest), unzip it, drag Notchbar to Applications and open it. Then allow it under System Settings → Privacy & Security → Accessibility: that is how it reads which items are hidden and opens them. It asks for nothing else and makes no network connections.
+
+## Build and install from source
 
 Requires Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The Xcode project is generated from `project.yml` and isn't checked in. Set `DEVELOPMENT_TEAM` in `project.yml` to your own team first.
 
@@ -31,11 +35,11 @@ Requires Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The Xcode 
 scripts/install.sh
 ```
 
-This generates the project, builds a Release copy, replaces `/Applications/Notchbar.app` and launches it. On first launch, allow Notchbar under System Settings → Privacy & Security → Accessibility: that is how it reads which items are hidden and opens them. It asks for nothing else and makes no network connections.
+This generates the project, builds a Release copy signed with your Apple Development certificate, replaces `/Applications/Notchbar.app` and launches it.
 
 Notchbar has no Dock icon or menu bar item. To reach Settings (launch at login, the Accessibility status, Quit), use the cog in the open panel, or open Notchbar again while it's running.
 
-Keep the signing identity the same between builds. macOS ties the Accessibility grant to it, and a differently signed copy has to be allowed again.
+Keep the signing identity the same between builds. macOS ties the Accessibility grant to it, and a differently signed copy has to be allowed again. That includes switching between a source build and the downloaded release.
 
 ## Developing
 
@@ -56,6 +60,16 @@ Placement decisions for the items beside the notch are logged:
 /usr/bin/log show --last 5m --info --predicate 'process == "Notchbar" AND category == "resting"' --style compact
 ```
 
+## Releasing
+
+```bash
+scripts/release.sh 0.1.1
+```
+
+This bumps the version and build number (and commits that), builds for Apple silicon, signs with Developer ID and the hardened runtime, notarizes with the `notarytool-profile` keychain profile, staples, and checks Gatekeeper accepts `build/release/Notchbar.zip`. It prints the remaining steps: tag, push, and `gh release create vX.Y.Z build/release/Notchbar.zip`. Every release uses the same zip name, so the website's `releases/latest/download/Notchbar.zip` link always gets the newest one. `--dry-run` builds, signs and zips the current version without notarizing or touching git.
+
+There is no updater, so the version on the website is typed into `docs/index.html`.
+
 ## Website
 
 `docs/` is the GitHub Pages site, served from `main`/`docs`: one `index.html` with a working demo of the notch, and `img/`. `.claude/launch.json` serves it locally on port 4173.
@@ -75,6 +89,7 @@ Notchbar/
   Snapshot.swift              --snapshot rendering
 scripts/
   install.sh                  Build and install into /Applications
+  release.sh                  Developer ID build, notarized and zipped
   make-icon.swift             Draws the app icon
 Spike/                        The first experiments, and a script that restores the display's notch mode
 design/                       Renders of each state
