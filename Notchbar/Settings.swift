@@ -35,6 +35,7 @@ private struct SettingsView: View {
     @ObservedObject private var calendar = CalendarWidget.shared
     @ObservedObject private var reminders = RemindersWidget.shared
     @ObservedObject private var battery = BatteryWidget.shared
+    @ObservedObject private var messages = MessagesWidget.shared
     @ObservedObject private var nowPlaying = NowPlayingWidget.shared
 
     private var inApplications: Bool { Bundle.main.bundlePath.hasPrefix("/Applications/") }
@@ -78,6 +79,8 @@ private struct SettingsView: View {
                 } else {
                     note("What's due today or overdue, a ring to tick each one off, and a nudge when one comes due.")
                 }
+                Toggle("Messages", isOn: Binding(get: { messages.isEnabled }, set: messages.setEnabled))
+                note("How many messages are unread, beside the notch, and a nudge every ten minutes while they stay unread. Reads the badge on Messages' Dock icon, never the messages.")
                 Toggle("Battery", isOn: Binding(get: { battery.isEnabled }, set: battery.setEnabled))
                     .disabled(!battery.hasBattery)
                 note(battery.hasBattery ? "The charge and time remaining, and a nudge when power is connected or the charge falls to 20% and 10%."

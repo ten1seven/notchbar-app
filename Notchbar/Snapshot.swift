@@ -49,6 +49,11 @@ enum Snapshot {
             ]
             model.published.append(CalendarWidget.item(for: events, now: now))
         }
+        // `--messages-sample <count>` adds the Messages widget with that many unread, mid-nudge.
+        if let flag = arguments.firstIndex(of: "--messages-sample"), arguments.count > flag + 1,
+           let unread = Int(arguments[flag + 1]) {
+            model.published.append(MessagesWidget.item(unread: unread, alert: MessagesWidget.nag(unread, id: "sample")))
+        }
         // `--battery-sample <percent>` adds the Battery widget on battery at that charge, as if it
         // had just fallen there.
         if let flag = arguments.firstIndex(of: "--battery-sample"), arguments.count > flag + 1,
@@ -97,6 +102,7 @@ enum Snapshot {
         // What the layout pass found, for reading alongside the pictures.
         let facts = """
         trusted: \(model.snapshot.trusted)
+        dock badges: \(["com.apple.MobileSMS", "com.apple.mail", "com.apple.finder"].map { id in let b = MessagesWidget.dockBadge(of: id); return "\(id.split(separator: ".").last!) \(b.found ? "in Dock, badge \(b.text ?? "none")" : "not in Dock")" }.joined(separator: "; "))
         problem: \(model.snapshot.problem ?? "none")
         hidden: \(model.snapshot.hidden.map(\.appName))
         front app: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "unknown")
