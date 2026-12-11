@@ -3,6 +3,27 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.1.2</title>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 10:25:16 -0700</pubDate>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Built-in widgets.</strong> Calendar, Reminders, Now Playing and Battery, each off until you switch it on in Settings.</li>
+          <li><strong>Now Playing</strong> shows the album cover beside the notch with sound bars across from it, and takes the cover's colour.</li>
+          <li><strong>Two live items.</strong> One on each side of the notch, sharing a side when the other has no room.</li>
+          <li><strong>Moments follow your focus.</strong> While you work on a display without the notch, apps use their own alerts.</li>
+          <li><strong>Icon-only items in colour</strong>, and a strip that folds them away when it runs out of room.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/ten1seven/notchbar-app/releases/download/v0.1.2/Notchbar.zip"
+        sparkle:edSignature="O51hyuiAWZahEoWxbCHm/na10IG+5AlrL8UahPgxE5Hjhrt/WvYHlzfljYHZytymukDl+IsWEQfr1QuxU4sEDg=="
+        length="1800460"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.1.1</title>
       <sparkle:version>2</sparkle:version>
       <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
