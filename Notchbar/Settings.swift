@@ -32,6 +32,7 @@ private struct SettingsView: View {
     @State private var trusted = AXIsProcessTrusted()
     @ObservedObject private var updater = Updater.shared
     @ObservedObject private var calendar = CalendarWidget.shared
+    @ObservedObject private var nowPlaying = NowPlayingWidget.shared
 
     private var inApplications: Bool { Bundle.main.bundlePath.hasPrefix("/Applications/") }
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
@@ -59,6 +60,8 @@ private struct SettingsView: View {
                 } else {
                     note("Your next event, a countdown beside the notch in its last 15 minutes, and a nudge with a Join button as it starts.")
                 }
+                Toggle("Now Playing", isOn: Binding(get: { nowPlaying.isEnabled }, set: nowPlaying.setEnabled))
+                note("The track in Music or Spotify, with play, pause and skip. It appears the next time the player changes track or is paused or resumed.")
             }
             Section("Accessibility") {
                 LabeledContent("Reading the menu bar", value: trusted ? "Allowed" : "Not allowed")

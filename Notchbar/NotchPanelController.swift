@@ -20,7 +20,8 @@ final class NotchPanelController {
     private let published = PublishedStore()
     /// What publishers have written to the folder, and what the built-in widgets have made.
     private var fileItems: [PublishedItem] = []
-    private var widgetItems: [PublishedItem] = []
+    /// Keyed by widget, so one widget's update leaves the others' items in place.
+    private var widgetItems: [String: [PublishedItem]] = [:]
     private var panel: NotchPanel?
     private var exitTimer: Timer?
     private var refreshTimer: Timer?
@@ -56,13 +57,15 @@ final class NotchPanelController {
             }
         }
         model.onOpenURL = { [weak self] url in
+            // A playback control acts in place, and leaves the panel open for the next press.
+            if MainActor.assumeIsolated({ NowPlayingWidget.perform(url) }) { return }
             self?.collapse()
             NSWorkspace.shared.open(url)
         }
         published.onChange = { [weak self] items in
             guard let self else { return }
             self.fileItems = items
-            self.model.published = self.fileItems + self.widgetItems
+            self.model.published = self.fileItems + self.allWidgetItems
             self.noteAlerts(in: items, presenting: true)
             // An app that just published has often just resized its menu bar item too. Re-read
             // the bar now, and again once it has settled.
@@ -75,13 +78,10 @@ final class NotchPanelController {
         noteAlerts(in: model.published, presenting: false)
         // Built-in widgets publish the same kind of item from inside the app.
         MainActor.assumeIsolated {
-            CalendarWidget.shared.onChange = { [weak self] items in
-                guard let self else { return }
-                self.widgetItems = items
-                self.model.published = self.fileItems + self.widgetItems
-                self.noteAlerts(in: items, presenting: true)
-            }
+            CalendarWidget.shared.onChange = { [weak self] items in self?.widget(CalendarWidget.name, published: items) }
             CalendarWidget.shared.start()
+            NowPlayingWidget.shared.onChange = { [weak self] items in self?.widget(NowPlayingWidget.name, published: items) }
+            NowPlayingWidget.shared.start()
         }
         // The space beside the notch depends on the front app's menus.
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -161,6 +161,14 @@ final class NotchPanelController {
     }
 
     /// Records each alert's id, and presents the ones not seen before.
+    private var allWidgetItems: [PublishedItem] { widgetItems.keys.sorted().flatMap { widgetItems[$0] ?? [] } }
+
+    private func widget(_ name: String, published items: [PublishedItem]) {
+        widgetItems[name] = items
+        model.published = fileItems + allWidgetItems
+        noteAlerts(in: items, presenting: true)
+    }
+
     private func noteAlerts(in items: [PublishedItem], presenting: Bool) {
         var fresh: [PublishedItem] = []
         for item in items {

@@ -22,6 +22,7 @@ Clicking an item runs the action its app published. For an app that publishes no
 Widgets are made inside Notchbar and behave like published items. Each is off until switched on in Settings, which is also when it asks macOS for the access it needs.
 
 - **Calendar**: your next event today ("Design review in 25m"), with the time, place and how many more follow. In its last 15 minutes it counts down beside the notch and its card gains a Join button when the event has a video-call link (Zoom, Google Meet, Teams, Webex and a few others, found in the event's URL, location or notes). Two minutes before the start it raises a moment with Join. All-day, cancelled and declined events are left out. It is drawn the way Calendar draws things: today's date as a tile for its icon, and a card with the date beside the next three events, each with a bar in its calendar's colour. Clicking the card opens Calendar. It needs full calendar access, which is what macOS requires for reading events; Notchbar never changes them.
+- **Now Playing**: the track in Music or Spotify, with its artist and album, and previous, play/pause and next on its card. While it plays, a note sits beside the notch. It listens for the broadcast each player posts when a track or its play state changes, so it needs no permission, and it appears the next time the player changes. The controls press the keyboard's media keys, using the Accessibility access Notchbar already has. macOS keeps its system-wide "now playing" information from apps like this one, so other players and browser tabs aren't covered, and there is no artwork or track position.
 
 ## Publishing to it
 
@@ -96,6 +97,7 @@ Notchbar/
   Settings.swift              Settings window and launch at login
   Updater.swift               Sparkle: the daily check, and offering an update it found
   CalendarWidget.swift        The built-in Calendar widget
+  NowPlayingWidget.swift      The built-in Now Playing widget, and its media keys
 Notchbar.entitlements         Calendar access under the hardened runtime
   Snapshot.swift              --snapshot rendering
 scripts/

@@ -855,11 +855,20 @@ private struct Card: View {
                 Text(row.name).font(.system(size: 11, weight: .medium)).foregroundStyle(secondary).lineLimit(1)
                 Spacer(minLength: 4)
                 ForEach(row.buttons) { button in
-                    Button(button.title) { if let url = button.url { model.onOpenURL(url) } }
+                    Button { if let url = button.url { model.onOpenURL(url) } } label: {
+                        if let symbol = button.symbol {
+                            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 12)
+                        } else {
+                            Text(button.title)
+                        }
+                    }
                         .buttonStyle(.plain)
                         .font(.system(size: 11, weight: .semibold))
                         .padding(.horizontal, 8)
                         .frame(height: 22)
+                        .contentShape(Rectangle())
+                        .help(button.symbol == nil ? "" : button.title)
+                        .accessibilityLabel(button.title)
                         .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
             }

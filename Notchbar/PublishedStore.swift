@@ -69,6 +69,8 @@ struct PublishedButton: Identifiable {
     let title: String
     /// Nil on a moment's button that only closes it.
     let url: URL?
+    /// An SF Symbol drawn in place of the title, for a control such as play or skip.
+    var symbol: String? = nil
 }
 
 /// Watches `~/Library/Application Support/Notchbar/items/` for `*.json` files.
@@ -140,7 +142,7 @@ final class PublishedStore {
     /// has no business making a click open or run something on disk.
     private static func actionURL(_ string: String?) -> URL? {
         guard let string, let url = URL(string: string), let scheme = url.scheme?.lowercased(),
-              scheme != "file" else { return nil }
+              scheme != "file", scheme != NowPlayingWidget.scheme else { return nil }
         return url
     }
 

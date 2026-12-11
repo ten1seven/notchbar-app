@@ -4,7 +4,7 @@ import SwiftUI
 /// `Notchbar --snapshot <folder>` draws the glance strip and the open grid, with the menu bar's
 /// current contents, into PNG files and quits. For checking the design without watching the screen.
 /// Add `--items <folder>` to draw published files from that folder instead of the real ones, for
-/// pictures that are safe to share, and `--calendar-sample <minutes>` for a made-up next event.
+/// pictures that are safe to share, and `--calendar-sample <minutes>` for a made-up next event, and `--now-playing-sample` for a made-up track.
 @MainActor
 enum Snapshot {
     static func runIfRequested() -> Bool {
@@ -48,6 +48,12 @@ enum Snapshot {
                               color: CGColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)),
             ]
             model.published.append(CalendarWidget.item(for: events, now: now))
+        }
+        // `--now-playing-sample` adds the Now Playing widget with a made-up track.
+        if arguments.contains("--now-playing-sample") {
+            model.published.append(NowPlayingWidget.item(for: .init(
+                player: NowPlayingWidget.Player.all[0], title: "Blue in Green", artist: "Miles Davis",
+                album: "Kind of Blue", playing: true)))
         }
         // What the layout pass found, for reading alongside the pictures.
         let facts = """
