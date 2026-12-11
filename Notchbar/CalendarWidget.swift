@@ -124,12 +124,12 @@ final class CalendarWidget: ObservableObject {
         let soon = next.flatMap { $0.start.timeIntervalSince(now) <= liveLead ? $0 : nil }
 
         func make(text: String, detail: String?, progress: Double? = nil, join: URL? = nil,
-                  live: Date? = nil, alert: PublishedAlert? = nil) -> PublishedItem {
+                  live: String? = nil, alert: PublishedAlert? = nil) -> PublishedItem {
             PublishedItem(name: name, bundleId: nil, title: "Calendar", text: text, detail: detail,
                           action: URL(string: "ical://"), progress: progress, tint: "red",
                           buttons: join.map { [PublishedButton(title: "Join", url: $0)] } ?? [],
-                          glyph: .date, live: live != nil, liveText: nil,
-                          liveClock: live.map { .countdown(to: $0, duration: nil) },
+                          // Beside the notch, words that change once a minute, not a ticking clock.
+                          glyph: .date, live: live != nil, liveText: live, liveClock: nil,
                           clock: nil, alert: alert, expires: nil, agenda: today)
         }
         let times = Date.IntervalFormatStyle(date: .omitted, time: .shortened)
@@ -154,7 +154,7 @@ final class CalendarWidget: ObservableObject {
             return make(text: "\(short(event.title)) \(until(wait, start: event.start))",
                         detail: line([times.format(event.start..<event.end), event.location, later(after: event)]),
                         join: wait <= liveLead ? event.join : nil,
-                        live: wait <= liveLead ? event.start : nil, alert: alert)
+                        live: wait <= liveLead ? (wait < 60 ? "now" : until(wait, start: event.start)) : nil, alert: alert)
         }
         if let event = current {
             let length = max(event.end.timeIntervalSince(event.start), 1)

@@ -68,7 +68,7 @@ private struct SettingsView: View {
                         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
                     }
                 } else {
-                    note("Your next event, a countdown beside the notch in its last 15 minutes, and a nudge with a Join button as it starts.")
+                    note("Your next event, how soon it starts beside the notch in its last 15 minutes, and a nudge with a Join button as it starts.")
                 }
                 Toggle("Reminders", isOn: Binding(get: { reminders.isEnabled }, set: reminders.setEnabled))
                 if reminders.isEnabled && !reminders.hasAccess && reminders.access != .notDetermined {
