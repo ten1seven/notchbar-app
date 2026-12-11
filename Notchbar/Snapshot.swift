@@ -49,6 +49,16 @@ enum Snapshot {
             ]
             model.published.append(CalendarWidget.item(for: events, now: now))
         }
+        // `--battery-sample <percent>` adds the Battery widget on battery at that charge, as if it
+        // had just fallen there.
+        if let flag = arguments.firstIndex(of: "--battery-sample"), arguments.count > flag + 1,
+           let percent = Int(arguments[flag + 1]) {
+            let state = BatteryState(percent: percent, pluggedIn: false, charging: false, minutes: percent * 4)
+            let text = BatteryWidget.news(from: BatteryState(percent: percent + 1, pluggedIn: false, charging: false), to: state)
+            model.published.append(BatteryWidget.item(for: state, alert: text.map {
+                PublishedAlert(id: "sample", text: $0, detail: BatteryWidget.detail(for: state), buttons: [], sticky: false)
+            }))
+        }
         // `--reminders-sample` adds the Reminders widget with made-up reminders, one just come due.
         if arguments.contains("--reminders-sample") {
             let now = Date()

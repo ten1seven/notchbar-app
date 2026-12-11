@@ -34,6 +34,7 @@ private struct SettingsView: View {
     @ObservedObject private var updater = Updater.shared
     @ObservedObject private var calendar = CalendarWidget.shared
     @ObservedObject private var reminders = RemindersWidget.shared
+    @ObservedObject private var battery = BatteryWidget.shared
     @ObservedObject private var nowPlaying = NowPlayingWidget.shared
 
     private var inApplications: Bool { Bundle.main.bundlePath.hasPrefix("/Applications/") }
@@ -77,6 +78,10 @@ private struct SettingsView: View {
                 } else {
                     note("What's due today or overdue, a ring to tick each one off, and a nudge when one comes due.")
                 }
+                Toggle("Battery", isOn: Binding(get: { battery.isEnabled }, set: battery.setEnabled))
+                    .disabled(!battery.hasBattery)
+                note(battery.hasBattery ? "The charge and time remaining, and a nudge when power is connected or the charge falls to 20% and 10%."
+                                        : "This Mac has no battery.")
                 Toggle("Now Playing", isOn: Binding(get: { nowPlaying.isEnabled }, set: nowPlaying.setEnabled))
                 if nowPlaying.isEnabled && !nowPlaying.refused.isEmpty {
                     note("Notchbar isn't allowed to ask \(nowPlaying.refused.joined(separator: " or ")) for the cover and position, so it shows the track without them.")

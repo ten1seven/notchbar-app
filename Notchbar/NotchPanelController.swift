@@ -92,6 +92,8 @@ final class NotchPanelController {
             NowPlayingWidget.shared.start()
             RemindersWidget.shared.onChange = { [weak self] items in self?.widget(RemindersWidget.name, published: items) }
             RemindersWidget.shared.start()
+            BatteryWidget.shared.onChange = { [weak self] items in self?.widget(BatteryWidget.name, published: items) }
+            BatteryWidget.shared.start()
         }
         // The space beside the notch depends on the front app's menus.
         NSWorkspace.shared.notificationCenter.addObserver(
