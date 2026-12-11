@@ -191,7 +191,9 @@ final class NotchPanelController {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        // On every desktop, but not in a full-screen app's space: a film or a presentation has the
+        // whole screen, notch area included.
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.ignoresMouseEvents = true
         panel.isMovable = false
         let host = FirstMouseHostingView(rootView: DrawerView(model: model))
@@ -232,8 +234,9 @@ final class NotchPanelController {
             // A sticky alert is one its app is relying on Notchbar to deliver, so only muting stops it.
             else if item.alert?.sticky == true { nil }
             else if !(lastMoment[item.name].map({ now.timeIntervalSince($0) >= Self.momentSpacing }) ?? true) { "too soon after the last one" }
-            // Not over a full-screen app: a film, a presentation, a game.
-            else if NSApp.currentSystemPresentationOptions.contains(.fullScreen) { "full screen" }
+            // Not over a full-screen app: a film, a presentation, a game. The panel stays out of
+            // full-screen spaces, so it isn't on the active one then.
+            else if !panel!.isOnActiveSpace { "full screen" }
             else if !focusIsOnNotchDisplay { "working on another display" }
             else { nil }
         guard reason == nil, let moment = model.moment(for: item) else {
@@ -255,7 +258,7 @@ final class NotchPanelController {
     }
 
     private func expand() {
-        guard let panel, model.mode == .collapsed else { return }
+        guard let panel, model.mode == .collapsed, panel.isOnActiveSpace else { return }
         model.mode = .glance
         panel.ignoresMouseEvents = false
         refresh()
