@@ -94,7 +94,9 @@ struct Moment {
 
 final class DrawerModel: ObservableObject {
     /// Size of the (mostly transparent) window the shape is drawn in.
-    static let panelWidth: CGFloat = 900
+    static let panelWidth: CGFloat = 1240
+    /// The widest the strip may be: the panel, or a narrower screen, less room for its rounded ends.
+    var stripWidth: CGFloat = DrawerModel.panelWidth - 20
     static let maxHeight: CGFloat = 640
     static let openWidth: CGFloat = 720
     static let columns = 4
@@ -325,8 +327,7 @@ struct NotchShape: Shape {
     var notch: CGSize
     var bodyWidth: CGFloat
     var bodyHeight: CGFloat
-    /// 0 at rest, 1 fully out. One value drives both dimensions, so their relationship is fixed: the
-    /// shape gains most of its height before it gains width, and is never a thin wide sliver.
+    /// 0 at rest, 1 fully out. One value drives both dimensions, so the block grows as one piece.
     var progress: CGFloat = 1
     /// How far the resting notch reaches to each side, to hold live items in the menu bar row.
     var earLeft: CGFloat = 0
@@ -346,50 +347,31 @@ struct NotchShape: Shape {
         return t * t * (3 - 2 * t)
     }
 
+    /// One block: the notch itself widens and deepens in place, over the menu bar, with its top edge
+    /// on the screen's. `bodyWidth` is the block's full width; `bodyHeight` is how far it reaches
+    /// below the notch's own height.
     func path(in rect: CGRect) -> Path {
-        let height = max(bodyHeight, 0) * Self.ease(progress, from: 0, to: 0.6)
-        let half = max(bodyWidth - notch.width, 0) / 2 * Self.ease(progress, from: 0.25, to: 1)
-        let left = rect.midX - notch.width / 2, right = rect.midX + notch.width / 2
-        let shoulder = rect.minY + notch.height
-        var path = Path(roundedRect: CGRect(x: left - max(earLeft, 0), y: rect.minY,
-                                            width: notch.width + max(earLeft, 0) + max(earRight, 0),
-                                            height: notch.height + height),
-                        cornerRadii: RectangleCornerRadii(bottomLeading: 14, bottomTrailing: 14), style: .continuous)
-        guard half > 0.25 else { return path }
-        // The part below the menu bar. Its corners grow with it, so it swells out of the notch's sides
-        // instead of appearing as a second box.
-        let top = min(18, half * 0.6, height / 2), bottom = min(14 + 4 * min(half / 18, 1), height / 2)
-        path = path.union(Path(roundedRect: CGRect(x: left - half, y: shoulder, width: notch.width + half * 2, height: height),
-                               cornerRadii: RectangleCornerRadii(topLeading: top, bottomLeading: bottom,
-                                                                 bottomTrailing: bottom, topTrailing: top),
-                               style: .continuous))
-        // Where the notch's side meets the popout's top edge, a concave curve joins them, so the
-        // outline runs from one into the other without a hard inside corner.
-        let fillet = min(10, half * 0.4, height / 2)
-        for (x, direction) in [(left, -1.0), (right, 1.0)] {
-            var patch = Path()
-            patch.move(to: CGPoint(x: x, y: shoulder - fillet))
-            patch.addLine(to: CGPoint(x: x - direction, y: shoulder + 1))
-            patch.addLine(to: CGPoint(x: x + direction * fillet, y: shoulder + 1))
-            patch.addLine(to: CGPoint(x: x + direction * fillet, y: shoulder))
-            patch.addArc(tangent1End: CGPoint(x: x, y: shoulder), tangent2End: CGPoint(x: x, y: shoulder - fillet),
-                         radius: fillet)
-            patch.closeSubpath()
-            path = path.union(patch)
-        }
-        return path
+        let grow = Self.ease(progress, from: 0, to: 1)
+        let height = max(bodyHeight, 0) * grow
+        let half = max(bodyWidth - notch.width, 0) / 2 * grow
+        let left = max(earLeft, half, 0), right = max(earRight, half, 0)
+        // The corners open up as it widens, and never more than a deep strip can carry.
+        let radius = min(14 + 8 * min(half / 60, 1), (notch.height + height) / 2)
+        return Path(roundedRect: CGRect(x: rect.midX - notch.width / 2 - left, y: rect.minY,
+                                        width: notch.width + left + right, height: notch.height + height),
+                    cornerRadii: RectangleCornerRadii(bottomLeading: radius, bottomTrailing: radius), style: .continuous)
     }
 }
 
-/// The black shape and its contents. Opening swells the shape out of the notch, then brings the apps
-/// in; closing clears the apps and draws the shape back.
+/// The black shape and its contents. Opening grows the notch in place, over the menu bar, then
+/// brings the apps in; closing clears the apps and draws the shape back.
 struct DrawerView: View {
     @ObservedObject var model: DrawerModel
     /// What the content area holds. It trails `model.mode` on the way shut, so the content can leave
     /// before the shape does.
     @State private var shownMode = PanelMode.collapsed
     @State private var contentSize = CGSize.zero
-    /// The popout's current size below the notch; the animated value.
+    /// The block's full width, and how far it reaches below the notch's height; the animated value.
     @State private var bodySize = CGSize.zero
     /// How far out the shape is, 0 to 1. See `NotchShape.progress`.
     @State private var progress: CGFloat = 0
@@ -491,7 +473,7 @@ struct DrawerView: View {
                     }
                     .modifier(ContentPhase(hidden: !contentVisible))
                     .allowsHitTesting(contentVisible)
-                    .padding(.top, model.notchSize.height)
+                    // From the screen's top edge: content lays itself out around the notch.
                     .mask(shape)
             }
             // Covers the notch. Clicking it (the cursor can go behind the notch) opens or closes the grid.
@@ -532,7 +514,8 @@ struct DrawerView: View {
         guard closing || contentSize != .zero else { return }
         let notchWidth = model.notchSize.width
         let target = closing ? CGSize(width: notchWidth, height: 0)
-                             : CGSize(width: max(contentSize.width, notchWidth), height: contentSize.height)
+                             : CGSize(width: max(contentSize.width, notchWidth),
+                                      height: max(contentSize.height - model.notchSize.height, 0))
         // Where the shape is heading, so the controller doesn't treat the cursor as outside mid-animation.
         model.shapeSize = CGSize(width: target.width, height: model.notchSize.height + target.height)
         let fromRest = progress < 0.01
@@ -569,7 +552,7 @@ struct DrawerView: View {
     @ViewBuilder private var content: some View {
         let rows = model.rows
         if shownMode == .moment, let moment = model.moment {
-            MomentView(moment: moment, model: model).transition(.opacity)
+            MomentView(moment: moment, model: model).padding(.top, model.notchSize.height).transition(.opacity)
         } else if !model.snapshot.trusted {
             VStack(spacing: 6) {
                 Text("Notchbar needs Accessibility access to read the menu bar.").foregroundStyle(secondary)
@@ -581,11 +564,13 @@ struct DrawerView: View {
             }
             .font(.system(size: 12))
             .padding(14)
+            .padding(.top, model.notchSize.height)
         } else if rows.isEmpty {
             Text(model.snapshot.problem ?? "Nothing is hidden on this display.")
                 .font(.system(size: 12))
                 .foregroundStyle(secondary)
                 .padding(14)
+                .padding(.top, model.notchSize.height)
         } else if shownMode == .glance {
             GlanceStrip(rows: rows, model: model).transition(.opacity)
         } else {
@@ -622,51 +607,96 @@ private struct Capped: Layout {
 }
 
 /// One row of chips: items with something to read, then icon-only ones.
+/// Lays its children out in one row with a gap in the middle for the notch: split where the two
+/// sides come out most even, each side against the notch, and the whole centred on it.
+private struct AroundNotch: Layout {
+    let notch: CGFloat
+    var spacing: CGFloat = 6
+    /// Kept clear beside the notch, and at each end.
+    var margin: CGFloat = 8
+
+    private func split(_ widths: [CGFloat]) -> (count: Int, left: CGFloat, right: CGFloat) {
+        func run(_ part: ArraySlice<CGFloat>) -> CGFloat {
+            part.isEmpty ? 0 : part.reduce(0, +) + spacing * CGFloat(part.count - 1)
+        }
+        var best = (count: 0, left: CGFloat(0), right: run(widths[...]))
+        for count in widths.indices.map({ $0 + 1 }) {
+            let left = run(widths[..<count]), right = run(widths[count...])
+            if abs(left - right) < abs(best.left - best.right) { best = (count, left, right) }
+        }
+        return best
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let sides = split(sizes.map(\.width))
+        return CGSize(width: notch + 2 * (max(sides.left, sides.right) + margin * 2),
+                      height: proposal.height ?? sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let sides = split(sizes.map(\.width))
+        var x = bounds.midX - notch / 2 - margin - sides.left
+        for (index, subview) in subviews.enumerated() {
+            if index == sides.count { x = bounds.midX + notch / 2 + margin }
+            subview.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+            x += sizes[index].width + spacing
+        }
+    }
+}
+
+/// The chips, in the menu bar's own row on either side of the notch: items with something to
+/// read, then icon-only ones.
 private struct GlanceStrip: View {
     let rows: [DrawerRow]
     let model: DrawerModel
 
     private var live: [DrawerRow] { rows.filter(\.isLive) }
     private var quiet: [DrawerRow] { rows.filter { !$0.isLive } }
+    private var notch: CGSize { model.notchSize }
+    /// Chips in the menu bar's row are a little shorter than the row.
+    private static let chipHeight: CGFloat = 26
+    /// How far the strip reaches below the notch, so its chips have the same room above and below.
+    private static let drop: CGFloat = 5
 
-    /// The first of these that fits: everything; then the readouts, with the icon-only items folded
-    /// into a count; then the readouts scrolling, with the way to the full panel pinned in view.
     var body: some View {
-        Capped(width: Self.maxWidth) { fitted }
+        Capped(width: model.stripWidth) { fitted }
     }
 
+    /// The first of these that fits: everything; then the readouts, with the icon-only items folded
+    /// into a count; then, below the notch, the readouts scrolling with the way to the full panel
+    /// pinned in view.
     private var fitted: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) {
+            AroundNotch(notch: notch.width) {
                 chips(live)
                 if !live.isEmpty, !quiet.isEmpty {
-                    Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 20).padding(.horizontal, 3)
+                    Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 16).padding(.horizontal, 3)
                 }
                 chips(quiet)
                 more(count: 0)
             }
-            .padding(8)
-            HStack(spacing: 6) {
+            .frame(height: notch.height + Self.drop)
+            AroundNotch(notch: notch.width) {
                 chips(live)
                 more(count: quiet.count)
             }
-            .padding(8)
+            .frame(height: notch.height + Self.drop)
             HStack(spacing: 6) {
                 ScrollView(.horizontal) { HStack(spacing: 6) { chips(live) } }
                     .scrollIndicators(.never)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 more(count: quiet.count)
             }
             .padding(8)
-            .frame(width: Self.maxWidth)
+            .frame(width: model.stripWidth)
+            .padding(.top, notch.height)
         }
     }
 
-    /// Room is kept on each side so the strip's rounded ends stay inside the panel.
-    private static let maxWidth = DrawerModel.panelWidth - 20
-
     private func chips(_ rows: [DrawerRow]) -> some View {
-        ForEach(rows) { row in Chip(row: row) { model.onActivate(row) } }
+        ForEach(rows) { row in Chip(row: row, height: Self.chipHeight) { model.onActivate(row) } }
     }
 
     /// Opens the full panel. `count` is how many icon-only items were left out of the strip.
@@ -678,8 +708,8 @@ private struct GlanceStrip: View {
             }
             .foregroundStyle(secondary)
             .padding(.horizontal, count > 0 ? 6 : 0)
-            .frame(minWidth: 28)
-            .frame(height: 32)
+            .frame(minWidth: 24)
+            .frame(height: Self.chipHeight)
             .fixedSize()
             .contentShape(Rectangle())
         }
@@ -742,6 +772,7 @@ private struct MomentView: View {
 
 private struct Chip: View {
     let row: DrawerRow
+    var height: CGFloat = 32
     let action: () -> Void
     @State private var hovering = false
 
@@ -756,13 +787,13 @@ private struct Chip: View {
                         .lineLimit(1)
                 }
             }
-            .padding(.horizontal, row.isLive ? 10 : 8)
-            .frame(height: 32)
+            .padding(.horizontal, row.isLive ? (height > 28 ? 10 : 8) : (height > 28 ? 8 : 5))
+            .frame(height: height)
             .frame(maxWidth: 190)
             .fixedSize()
-            .background(row.isLive ? surface : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(row.isLive ? surface : .clear, in: RoundedRectangle(cornerRadius: height > 28 ? 10 : 8, style: .continuous))
             .overlay {
-                if hovering { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.1)) }
+                if hovering { RoundedRectangle(cornerRadius: height > 28 ? 10 : 8, style: .continuous).fill(.white.opacity(0.1)) }
             }
             .contentShape(Rectangle())
         }
@@ -792,13 +823,17 @@ private struct OpenPanel: View {
         let cards = DrawerModel.cardRows(rows), quiet = rows.filter { !$0.isLive }
         let gridHeight = CGFloat(cards.count) * (DrawerModel.cardHeight + DrawerModel.gap) - DrawerModel.gap
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            // In the menu bar's row, on either side of the notch.
+            HStack(alignment: .center) {
                 Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
                     .font(.system(size: 13, weight: .semibold))
-                Spacer()
+                Spacer(minLength: model.notchSize.width + 24)
                 Text("\(rows.count) tucked away").font(.system(size: 11)).foregroundStyle(secondary)
             }
-            .padding(.horizontal, 4)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .frame(height: model.notchSize.height)
+            .padding(.bottom, -4)
             if !cards.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: DrawerModel.gap) {
@@ -861,7 +896,7 @@ private struct OpenPanel: View {
             .padding(.horizontal, 4)
             .frame(minHeight: 32)
         }
-        .padding(14)
+        .padding([.horizontal, .bottom], 14)
         .frame(width: DrawerModel.openWidth)
     }
 }
