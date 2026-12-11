@@ -20,8 +20,8 @@ targets:
         LSUIElement: true
         CFBundleDisplayName: Notchbar
         CFBundleIconFile: AppIcon
-        CFBundleShortVersionString: "0.1.5"
-        CFBundleVersion: "6"
+        CFBundleShortVersionString: "0.1.6"
+        CFBundleVersion: "7"
         LSApplicationCategoryType: public.app-category.utilities
         # Sparkle: the appcast lives on the GitHub Pages site, and updates must be signed with this key.
         SUFeedURL: https://ten1seven.github.io/notchbar-app/appcast.xml
