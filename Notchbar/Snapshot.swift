@@ -30,7 +30,7 @@ enum Snapshot {
         front app: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "unknown")
         free left of notch: \(model.snapshot.freeLeftOfNotch.map { "\(Int($0))pt" } ?? "unknown")
         free right of notch: \(model.snapshot.freeRightOfNotch.map { "\(Int($0))pt" } ?? "unknown")
-        resting item: \(model.restingRow?.name ?? "none")
+        resting items, newest first: \(model.restingRows.map(\.name))
         \((MenuBarLayout.trace ?? []).joined(separator: "\n"))
         """
         try? facts.write(to: folder.appendingPathComponent("layout.txt"), atomically: true, encoding: .utf8)
@@ -43,7 +43,10 @@ enum Snapshot {
             }
             model.mode = mode
             // The resting item as it looks when the menu bar has room for all of it.
-            if name == "rest-roomy" { model.snapshot.freeRightOfNotch = 400 }
+            if name == "rest-roomy" {
+                model.snapshot.freeRightOfNotch = 400
+                model.snapshot.freeLeftOfNotch = 400
+            }
             let view = DrawerView(model: model)
                 .background(Color(red: 0.2, green: 0.29, blue: 0.37))
                 .transaction { $0.disablesAnimations = true }

@@ -55,8 +55,9 @@ An item that publishes `"live": true` is shown in the menu bar row against the n
 is closed: its glyph and readout, as an extension of the notch itself. Set it only while something is
 happening, such as a running timer, and clear it when that ends.
 
-- One item is shown at a time: of those asking, the one that started asking most recently. When
-  it stops, the spot goes back to whichever is still live.
+- Two items are shown at most, one on each side of the notch: of those asking, the two that
+  started asking most recently. The newest gets the better side and the one before it moves to
+  the other; when one stops, the next still live takes its place.
 - `live` can be an object instead of `true`, to give the spot its own short readout and leave
   `text` for the chip and card: `"live": { "text": "CI 2" }`, `"live": { "startedAt": 1796960000 }`
   for a time Notchbar counts up from, or `endsAt` for one it counts down to. Text and a time can

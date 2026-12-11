@@ -79,8 +79,8 @@ final class NotchPanelController {
             guard let self, self.panel != nil, self.model.mode == .collapsed else { return }
             // An item resting beside the notch counts as part of it.
             var hot = self.notchRect
-            hot.size.width += self.model.restingWidth
-            if self.model.restingOnLeft { hot.origin.x -= self.model.restingWidth }
+            hot.origin.x -= self.model.restingLeft
+            hot.size.width += self.model.restingLeft + self.model.restingRight
             if hot.insetBy(dx: 0, dy: -1).contains(NSEvent.mouseLocation) { self.expand() }
         }
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.refresh() }
