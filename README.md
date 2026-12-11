@@ -8,11 +8,11 @@ When menu bar items don't fit beside a MacBook's notch, macOS stops drawing them
 
 ## How it works
 
-Notchbar draws one black shape that grows in place from the notch, over the menu bar, in four sizes. Its top band is the notch's own height and stays empty, so nothing it holds has to dodge the notch.
+Notchbar draws one black shape that grows out of the notch, in four sizes.
 
 - **At rest**: up to two things that are happening right now sit against the notch, one on each side: a running timer, a build, a session at work. The newest gets the better side. Each shows its glyph and a short readout where that fits, the glyph alone where only that does, and nothing otherwise.
-- **Glance**: hover the notch and it widens and deepens into one row of the items macOS has tucked away, in your menu bar's order, each with its current readout. It covers the menu bar while it is out.
-- **Open**: click the notch and the same block deepens into a card per app, with a bar, a detail line and buttons. The cog at the bottom left opens Settings.
+- **Glance**: hover the notch for one row of the items macOS has tucked away, in your menu bar's order, each with its current readout.
+- **Open**: click the notch for a card per app, with a bar, a detail line and buttons. The cog at the bottom left opens Settings.
 - **Moments**: when an app publishes an alert, the notch opens by itself with one line and a button or two, then closes. Each alert shows once, an app gets at most one every 30 seconds, none appear over a full-screen app, and a right-click silences an app.
 
 Clicking an item runs the action its app published. For an app that publishes nothing, Notchbar asks macOS to show the hidden items and clicks the real one; if macOS never draws that item, there is nothing to click.

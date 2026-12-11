@@ -125,7 +125,6 @@ final class NotchPanelController {
 
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        model.stripWidth = min(DrawerModel.panelWidth, screen.frame.width) - 20
         panel.setFrame(CGRect(x: notchRect.midX - DrawerModel.panelWidth / 2,
                               y: screen.frame.maxY - DrawerModel.maxHeight,
                               width: DrawerModel.panelWidth, height: DrawerModel.maxHeight), display: true)
