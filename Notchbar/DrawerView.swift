@@ -230,6 +230,10 @@ final class DrawerModel: ObservableObject {
     }
 }
 
+private extension String {
+    func ifEmpty(_ other: String) -> String { isEmpty ? other : self }
+}
+
 extension Color {
     /// A system colour name ("orange") or "#RRGGBB".
     init?(named name: String) {
@@ -394,7 +398,7 @@ struct DrawerView: View {
     /// The natural widths of the (up to two) resting items, measured.
     @State private var restingWidths: [CGFloat] = [0, 0]
     /// What each side last held, so an item can fade out after it has lost its place.
-    @State private var lastPlaced: [Bool: Placed] = [:]
+    @State private var lastPlaced: [Bool: [Placed]] = [:]
 
     private struct Placed {
         var row: DrawerRow
@@ -402,34 +406,38 @@ struct DrawerView: View {
         var compact: Bool
     }
 
-    /// The items to show beside the notch right now, by side: only while closed, and only where the
-    /// menu bar has room. The newest goes first: a side that fits its glyph and readout beats one
-    /// that fits the glyph alone, and between equals it goes right, where the room depends on the
-    /// menu bar's items and seldom changes, while the room on the left changes with every switch
-    /// of app. The one before it gets the other side, if it fits, and moves across to the right
-    /// when it is the only one left.
-    private var resting: [Bool: Placed] {
+    /// The items to show beside the notch right now, by side, nearest the notch first: only while
+    /// closed, and only where the menu bar has room. The newest goes first: a side that fits its
+    /// glyph and readout beats one that fits the glyph alone, and between equals it goes right,
+    /// where the room depends on the menu bar's items and seldom changes, while the room on the
+    /// left changes with every switch of app. The one before it gets the other side. When that
+    /// side has no room even for a glyph, it sits outside the first one, if there is room for both.
+    private var resting: [Bool: [Placed]] {
         // `shownMode` only returns to collapsed once the panel has finished folding into the notch.
         guard model.mode == .collapsed, shownMode == .collapsed else { return [:] }
         let free = [true: model.snapshot.freeLeftOfNotch ?? 0, false: model.snapshot.freeRightOfNotch ?? 0]
-        var placed: [Bool: Placed] = [:]
+        var placed: [Bool: [Placed]] = [true: [], false: []]
         for (index, row) in model.restingRows.enumerated() {
             let natural = restingWidths[index]
             guard natural > 0 else { continue }
             // Until the left has been measured, don't settle for the glyph alone: the readout may
             // fit there, and the item would hop across a moment later.
             let widths = model.snapshot.freeLeftOfNotch == nil ? [natural] : [natural, RestingItem.compactWidth]
-            place: for width in widths {
-                let compact = width < natural
-                for onLeft in [false, true] where placed[onLeft] == nil {
-                    // Staying put only has to fit. Moving, or changing between readout and glyph,
-                    // needs a little to spare, so an item at the edge of fitting doesn't hop back
-                    // and forth as the menu bar's items change width by a point or two.
-                    let here = (onLeft ? model.restingLeft : model.restingRight) > 0
-                        && lastPlaced[onLeft]?.row.name == row.name && lastPlaced[onLeft]?.compact == compact
-                    if width + DrawerModel.restingMargin + (here ? 0 : DrawerModel.restingSlack) <= free[onLeft]! {
-                        placed[onLeft] = Placed(row: row, width: width, compact: compact)
-                        break place
+            // A side to itself, in either form, before sharing one.
+            place: for sharing in [false, true] {
+                for width in widths {
+                    let compact = width < natural
+                    for onLeft in [false, true] where placed[onLeft]!.isEmpty != sharing {
+                        // Staying put only has to fit. Moving, or changing between readout and
+                        // glyph, needs a little to spare, so an item at the edge of fitting doesn't
+                        // hop back and forth as the menu bar's items change width by a point or two.
+                        let here = (onLeft ? model.restingLeft : model.restingRight) > 0
+                            && lastPlaced[onLeft]?.contains { $0.row.name == row.name && $0.compact == compact } == true
+                        let taken = placed[onLeft]!.reduce(0) { $0 + $1.width }
+                        if taken + width + DrawerModel.restingMargin + (here ? 0 : DrawerModel.restingSlack) <= free[onLeft]! {
+                            placed[onLeft]!.append(Placed(row: row, width: width, compact: compact))
+                            break place
+                        }
                     }
                 }
             }
@@ -437,9 +445,13 @@ struct DrawerView: View {
         return placed
     }
 
+    private static func slot(_ items: [Placed]?, _ index: Int) -> Placed? {
+        items.flatMap { $0.indices.contains(index) ? $0[index] : nil }
+    }
+
     var body: some View {
         let resting = resting
-        let earLeft = resting[true]?.width ?? 0, earRight = resting[false]?.width ?? 0
+        let earLeft = resting[true]?.reduce(0) { $0 + $1.width } ?? 0, earRight = resting[false]?.reduce(0) { $0 + $1.width } ?? 0
         let shape = NotchShape(notch: model.notchSize, bodyWidth: bodySize.width, bodyHeight: bodySize.height,
                                progress: progress)
         ZStack(alignment: .top) {
@@ -456,14 +468,19 @@ struct DrawerView: View {
                     .hidden()
             }
             ForEach([true, false], id: \.self) { onLeft in
-                if let item = resting[onLeft] ?? lastPlaced[onLeft] {
-                    RestingItem(row: item.row, onLeft: onLeft, compact: item.compact, height: model.notchSize.height)
-                        .opacity(resting[onLeft] == nil ? 0 : 1)
-                        // In only after the notch has settled at its new width; out before it moves.
-                        .animation(resting[onLeft] == nil ? .easeOut(duration: 0.1) : .easeOut(duration: 0.18).delay(0.36),
-                                   value: resting[onLeft] == nil)
-                        .offset(x: (model.notchSize.width + item.width) / 2 * (onLeft ? -1 : 1))
-                        .allowsHitTesting(false)
+                ForEach(0..<2, id: \.self) { index in
+                    let shown = Self.slot(resting[onLeft], index)
+                    if let item = shown ?? Self.slot(lastPlaced[onLeft], index) {
+                        // The second item on a side sits outside the first.
+                        let inside = index == 0 ? 0 : (Self.slot(resting[onLeft], 0) ?? Self.slot(lastPlaced[onLeft], 0))?.width ?? 0
+                        RestingItem(row: item.row, onLeft: onLeft, compact: item.compact, height: model.notchSize.height)
+                            .opacity(shown == nil ? 0 : 1)
+                            // In only after the notch has settled at its new width; out before it moves.
+                            .animation(shown == nil ? .easeOut(duration: 0.1) : .easeOut(duration: 0.18).delay(0.36),
+                                       value: shown == nil)
+                            .offset(x: (model.notchSize.width / 2 + inside + item.width / 2) * (onLeft ? -1 : 1))
+                            .allowsHitTesting(false)
+                    }
                 }
             }
             if shownMode != .collapsed {
@@ -488,10 +505,15 @@ struct DrawerView: View {
         .frame(width: DrawerModel.panelWidth, height: DrawerModel.maxHeight, alignment: .top)
         .foregroundStyle(.white)
         .onAppear { shownMode = model.mode }
-        .onChange(of: [true, false].map { "\(resting[$0]?.row.name ?? "-") \(Int(resting[$0]?.width ?? 0))" }, initial: true) { _, sides in
+        .onChange(of: [true, false].map { side in
+            (resting[side] ?? []).map { "\($0.row.name) \(Int($0.width))" }.joined(separator: " + ").ifEmpty("- 0")
+        }, initial: true) { _, sides in
             model.restingLeft = earLeft
             model.restingRight = earRight
-            for (onLeft, item) in resting { lastPlaced[onLeft] = item }
+            // An item that has just left stays on record, so it can fade where it stood.
+            for (onLeft, items) in resting where !items.isEmpty {
+                lastPlaced[onLeft] = items + (lastPlaced[onLeft] ?? []).dropFirst(items.count)
+            }
             let s = model.snapshot
             Logger(subsystem: "com.jeremyfields.Notchbar", category: "resting").notice(
                 "left [\(sides[0], privacy: .public)] right [\(sides[1], privacy: .public)] freeLeft \(s.freeLeftOfNotch.map { Int($0) } ?? -999) freeRight \(s.freeRightOfNotch.map { Int($0) } ?? -999) menus \(NSWorkspace.shared.menuBarOwningApplication?.localizedName ?? "?", privacy: .public) mode \(String(describing: model.mode), privacy: .public)")

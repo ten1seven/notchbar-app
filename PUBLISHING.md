@@ -57,7 +57,8 @@ happening, such as a running timer, and clear it when that ends.
 
 - Two items are shown at most, one on each side of the notch: of those asking, the two that
   started asking most recently. The newest gets the better side and the one before it moves to
-  the other; when one stops, the next still live takes its place.
+  the other; when one stops, the next still live takes its place. If the other side has no room
+  even for a glyph, the two share a side, the newer nearest the notch, when there is room for both.
 - `live` can be an object instead of `true`, to give the spot its own short readout and leave
   `text` for the chip and card: `"live": { "text": "CI 2" }`, `"live": { "startedAt": 1796960000 }`
   for a time Notchbar counts up from, or `endsAt` for one it counts down to. Text and a time can

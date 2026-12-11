@@ -77,7 +77,7 @@ enum Snapshot {
         try? facts.write(to: folder.appendingPathComponent("layout.txt"), atomically: true, encoding: .utf8)
 
         for (mode, name) in [(PanelMode.collapsed, "rest"), (.glance, "glance"), (.open, "open"),
-                             (.collapsed, "rest-roomy"), (.moment, "moment")] {
+                             (.collapsed, "rest-roomy"), (.collapsed, "rest-shared"), (.moment, "moment")] {
             if mode == .moment {
                 model.moment = model.published.lazy.compactMap(model.moment(for:)).first
                 if model.moment == nil { continue }
@@ -86,6 +86,11 @@ enum Snapshot {
             // The resting item as it looks when the menu bar has room for all of it.
             if name == "rest-roomy" {
                 model.snapshot.freeRightOfNotch = 400
+                model.snapshot.freeLeftOfNotch = 400
+            }
+            // Two resting items when the right has no room for either: both go on the left.
+            if name == "rest-shared" {
+                model.snapshot.freeRightOfNotch = 20
                 model.snapshot.freeLeftOfNotch = 400
             }
             let view = DrawerView(model: model)
