@@ -584,39 +584,83 @@ private struct ContentPhase: ViewModifier {
 
 // MARK: - Glance
 
+/// Offers its one child no more than `width`, and takes only the room the child then asks for.
+private struct Capped: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(ProposedViewSize(width: min(proposal.width ?? width, width), height: proposal.height)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+    }
+}
+
 /// One row of chips: items with something to read, then icon-only ones.
 private struct GlanceStrip: View {
     let rows: [DrawerRow]
     let model: DrawerModel
 
+    private var live: [DrawerRow] { rows.filter(\.isLive) }
+    private var quiet: [DrawerRow] { rows.filter { !$0.isLive } }
+
+    /// The first of these that fits: everything; then the readouts, with the icon-only items folded
+    /// into a count; then the readouts scrolling, with the way to the full panel pinned in view.
     var body: some View {
+        Capped(width: Self.maxWidth) { fitted }
+    }
+
+    private var fitted: some View {
         ViewThatFits(in: .horizontal) {
-            strip
-            ScrollView(.horizontal) { strip }
-                .scrollIndicators(.never)
-                .frame(width: DrawerModel.panelWidth - 20)
+            HStack(spacing: 6) {
+                chips(live)
+                if !live.isEmpty, !quiet.isEmpty {
+                    Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 20).padding(.horizontal, 3)
+                }
+                chips(quiet)
+                more(count: 0)
+            }
+            .padding(8)
+            HStack(spacing: 6) {
+                chips(live)
+                more(count: quiet.count)
+            }
+            .padding(8)
+            HStack(spacing: 6) {
+                ScrollView(.horizontal) { HStack(spacing: 6) { chips(live) } }
+                    .scrollIndicators(.never)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                more(count: quiet.count)
+            }
+            .padding(8)
+            .frame(width: Self.maxWidth)
         }
     }
 
-    private var strip: some View {
-        let live = rows.filter(\.isLive), quiet = rows.filter { !$0.isLive }
-        return HStack(spacing: 6) {
-            ForEach(live) { row in Chip(row: row) { model.onActivate(row) } }
-            if !live.isEmpty, !quiet.isEmpty {
-                Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 20).padding(.horizontal, 3)
+    /// Room is kept on each side so the strip's rounded ends stay inside the panel.
+    private static let maxWidth = DrawerModel.panelWidth - 20
+
+    private func chips(_ rows: [DrawerRow]) -> some View {
+        ForEach(rows) { row in Chip(row: row) { model.onActivate(row) } }
+    }
+
+    /// Opens the full panel. `count` is how many icon-only items were left out of the strip.
+    private func more(count: Int) -> some View {
+        Button { model.mode = .open } label: {
+            HStack(spacing: 3) {
+                if count > 0 { Text("+\(count)").font(.system(size: 11, weight: .semibold)).monospacedDigit() }
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
             }
-            ForEach(quiet) { row in Chip(row: row) { model.onActivate(row) } }
-            Button { model.mode = .open } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(secondary)
-                    .frame(width: 28, height: 32)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Show all")
+            .foregroundStyle(secondary)
+            .padding(.horizontal, count > 0 ? 6 : 0)
+            .frame(minWidth: 28)
+            .frame(height: 32)
+            .fixedSize()
+            .contentShape(Rectangle())
         }
-        .padding(8)
+        .buttonStyle(.plain)
+        .accessibilityLabel(count > 0 ? "Show all, \(count) more" : "Show all")
     }
 }
 
