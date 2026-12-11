@@ -10,10 +10,10 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// Owns the panel that sits over the notch and expands on hover.
+/// Owns the panel that sits over the notch: a row of chips on hover, the card grid on click.
 ///
-/// The panel is always the full expanded size. While collapsed it ignores the mouse, and a
-/// global mouse monitor watches for the cursor entering the notch.
+/// The panel is always the full size and mostly transparent. While collapsed it ignores the mouse,
+/// and a global mouse monitor watches for the cursor entering the notch.
 final class NotchPanelController {
     private let model = DrawerModel()
     private let published = PublishedStore()
@@ -39,6 +39,10 @@ final class NotchPanelController {
                 ItemOpener.open(item, snapshot: snapshot, notchScreen: self.notchScreenCG)
             }
         }
+        model.onOpenURL = { [weak self] url in
+            self?.collapse()
+            NSWorkspace.shared.open(url)
+        }
         published.onChange = { [weak self] items in self?.model.published = items }
         model.published = published.load()
         NotificationCenter.default.addObserver(
@@ -46,7 +50,7 @@ final class NotchPanelController {
         ) { [weak self] _ in self?.configure() }
 
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
-            guard let self, self.panel != nil, !self.model.expanded else { return }
+            guard let self, self.panel != nil, self.model.mode == .collapsed else { return }
             if self.notchRect.insetBy(dx: 0, dy: -1).contains(NSEvent.mouseLocation) { self.expand() }
         }
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.refresh() }
@@ -73,9 +77,9 @@ final class NotchPanelController {
 
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        panel.setFrame(CGRect(x: notchRect.midX - DrawerModel.width / 2,
+        panel.setFrame(CGRect(x: notchRect.midX - DrawerModel.panelWidth / 2,
                               y: screen.frame.maxY - DrawerModel.maxHeight,
-                              width: DrawerModel.width, height: DrawerModel.maxHeight), display: true)
+                              width: DrawerModel.panelWidth, height: DrawerModel.maxHeight), display: true)
         panel.orderFrontRegardless()
         refresh()
     }
@@ -97,23 +101,24 @@ final class NotchPanelController {
     }
 
     private func expand() {
-        guard let panel, !model.expanded else { return }
-        model.expanded = true
+        guard let panel, model.mode == .collapsed else { return }
+        model.mode = .glance
         panel.ignoresMouseEvents = false
         refresh()
         exitTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             guard let self else { return }
-            let visible = CGRect(x: self.notchRect.midX - DrawerModel.width / 2,
-                                 y: self.notchRect.maxY - self.model.expandedHeight,
-                                 width: DrawerModel.width, height: self.model.expandedHeight)
-            if !visible.insetBy(dx: -10, dy: -10).contains(NSEvent.mouseLocation) { self.collapse() }
+            // The shape's bounding box, which includes the notch it hangs from.
+            let size = self.model.shapeSize
+            let visible = CGRect(x: self.notchRect.midX - size.width / 2, y: self.notchRect.maxY - size.height,
+                                 width: size.width, height: size.height)
+            if !visible.insetBy(dx: -12, dy: -12).contains(NSEvent.mouseLocation) { self.collapse() }
         }
     }
 
     private func collapse() {
         exitTimer?.invalidate()
         exitTimer = nil
-        model.expanded = false
+        model.mode = .collapsed
         panel?.ignoresMouseEvents = true
     }
 

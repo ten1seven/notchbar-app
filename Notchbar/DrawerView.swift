@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One line in the panel: a hidden menu bar item, a published item, or both merged.
+/// One entry in the panel: a hidden menu bar item, a published item, or both merged.
 struct DrawerRow: Identifiable {
     let id: String
     let name: String
@@ -11,23 +11,45 @@ struct DrawerRow: Identifiable {
     let item: BarItem?
     /// A URL the publisher asked to be opened on click; preferred over clicking the item.
     let action: URL?
+    var progress: Double?
+    var tint: Color?
+    var buttons: [PublishedButton] = []
 
     var isClickable: Bool { item != nil || action != nil }
-    var height: CGFloat { detail == nil ? 30 : 44 }
+    /// Something to read, so it gets a chip with text and a card. Icon-only items go in the dock.
+    var isLive: Bool { !text.isEmpty }
+    /// Grid columns the card takes, out of `DrawerModel.columns`.
+    /// A short readout ("82%", "On") fits a narrow card; a sentence or buttons need a wide one.
+    var span: Int { !buttons.isEmpty || text.count > 8 ? 2 : 1 }
+}
+
+/// How far the notch has opened.
+enum PanelMode {
+    case collapsed
+    /// One row of chips, on hover.
+    case glance
+    /// The card grid, on click.
+    case open
 }
 
 final class DrawerModel: ObservableObject {
-    static let width: CGFloat = 340
-    static let maxHeight: CGFloat = 600
-    static let messageHeight: CGFloat = 30
-    static let footerHeight: CGFloat = 30
+    /// Size of the (mostly transparent) window the shape is drawn in.
+    static let panelWidth: CGFloat = 900
+    static let maxHeight: CGFloat = 640
+    static let openWidth: CGFloat = 720
+    static let columns = 4
+    static let gap: CGFloat = 8
+    static let cardHeight: CGFloat = 124
 
-    @Published var expanded = false
+    @Published var mode = PanelMode.collapsed
     @Published var snapshot = LayoutSnapshot()
     @Published var published: [PublishedItem] = []
     @Published var notchSize = CGSize(width: 185, height: 32)
+    /// Size of the black shape as laid out, notch included. The controller watches the mouse against it.
+    var shapeSize = CGSize(width: 185, height: 32)
 
     var onActivate: (DrawerRow) -> Void = { _ in }
+    var onOpenURL: (URL) -> Void = { _ in }
 
     /// Hidden items in bar order, with published data replacing the Accessibility readout where an
     /// app provides it, followed by published items that have no hidden menu bar item behind them.
@@ -40,8 +62,8 @@ final class DrawerModel: ObservableObject {
         }
         var rows = snapshot.hidden.map { item in
             let p = item.bundleId.flatMap { byBundle.removeValue(forKey: $0) }
-            return DrawerRow(id: "item-\(item.pid)", name: item.appName, icon: item.icon,
-                             text: p?.text ?? item.label, detail: p?.detail, item: item, action: p?.action)
+            return Self.row(id: "item-\(item.pid)", name: item.appName, icon: item.icon,
+                            text: p?.text ?? item.label, item: item, published: p)
         }
         // A publisher whose item is already visible in the bar has nothing to add here. One whose app
         // isn't running left its file behind (a crash, or no ttl), so its data is no longer current.
@@ -51,19 +73,67 @@ final class DrawerModel: ObservableObject {
             .sorted { $0.name < $1.name }
         rows += standalone.map { p in
             let app = p.bundleId.flatMap(AppInfo.lookup)
-            return DrawerRow(id: "published-\(p.name)", name: p.title ?? app?.name ?? p.name,
-                             icon: app?.icon, text: p.text, detail: p.detail, item: nil, action: p.action)
+            return Self.row(id: "published-\(p.name)", name: p.title ?? app?.name ?? p.name,
+                            icon: app?.icon, text: p.text, item: nil, published: p)
         }
         return rows
     }
 
-    /// Height of the visible shape when expanded, including the strip hidden behind the notch.
-    var expandedHeight: CGFloat {
-        let rows = self.rows
-        let body: CGFloat = !snapshot.trusted ? Self.messageHeight * 2
-            : rows.isEmpty ? Self.messageHeight
-            : rows.reduce(0) { $0 + $1.height }
-        return min(notchSize.height + 8 + body + 6 + Self.footerHeight, Self.maxHeight)
+    private static func row(id: String, name: String, icon: NSImage?, text: String, item: BarItem?,
+                            published p: PublishedItem?) -> DrawerRow {
+        DrawerRow(id: id, name: name, icon: icon, text: text, detail: p?.detail, item: item, action: p?.action,
+                  progress: p?.progress ?? percent(in: text), tint: p?.tint.flatMap(Color.init(named:)),
+                  buttons: p?.buttons ?? [])
+    }
+
+    /// A readout like "82%" or "Session 45%" is a gauge even if the publisher didn't say so.
+    private static func percent(in text: String) -> Double? {
+        guard let match = text.firstMatch(of: /(\d{1,3})\s?%/), let value = Double(match.1) else { return nil }
+        return min(value / 100, 1)
+    }
+
+    struct PlacedCard: Identifiable {
+        var id: String { row.id }
+        let row: DrawerRow
+        var span: Int
+    }
+
+    /// Cards packed into grid rows in priority order. A card that doesn't fit starts the next row, and
+    /// the last card of each row widens to fill it, so the grid has no holes.
+    static func cardRows(_ rows: [DrawerRow]) -> [[PlacedCard]] {
+        var result: [[PlacedCard]] = []
+        var used = columns
+        for row in rows where row.isLive {
+            if used + row.span > columns {
+                result.append([])
+                used = 0
+            }
+            result[result.count - 1].append(PlacedCard(row: row, span: row.span))
+            used += row.span
+        }
+        for index in result.indices {
+            let free = columns - result[index].reduce(0) { $0 + $1.span }
+            result[index][result[index].count - 1].span += free
+        }
+        return result
+    }
+}
+
+extension Color {
+    /// A system colour name ("orange") or "#RRGGBB".
+    init?(named name: String) {
+        let named: [String: Color] = [
+            "red": .red, "orange": .orange, "yellow": .yellow, "green": .green, "mint": .mint, "teal": .teal,
+            "cyan": .cyan, "blue": .blue, "indigo": .indigo, "purple": .purple, "pink": .pink, "gray": .gray,
+        ]
+        if let color = named[name.lowercased()] {
+            self = color
+        } else if name.hasPrefix("#"), name.count == 7, let hex = UInt32(name.dropFirst(), radix: 16) {
+            self.init(red: Double(hex >> 16 & 0xff) / 255, green: Double(hex >> 8 & 0xff) / 255,
+                      blue: Double(hex & 0xff) / 255)
+        } else {
+            return nil
+        }
     }
 }
 
@@ -82,124 +152,394 @@ enum AppInfo {
     }
 }
 
+private let secondary = Color.white.opacity(0.62)
+private let surface = Color(white: 0.11)
+
+/// The notch and the popout below it, drawn as one shape so they move as one thing.
+///
+/// At rest it is the notch with its rounded bottom corners. `bodyHeight` extends it down and
+/// `bodyWidth` swells the part below the menu bar out sideways, in one continuous outline.
+struct NotchShape: Shape {
+    var notch: CGSize
+    var bodyWidth: CGFloat
+    var bodyHeight: CGFloat
+    /// 0 at rest, 1 fully out. One value drives both dimensions, so their relationship is fixed: the
+    /// shape gains most of its height before it gains width, and is never a thin wide sliver.
+    var progress: CGFloat = 1
+
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
+        get { AnimatablePair(AnimatablePair(bodyWidth, bodyHeight), progress) }
+        set { bodyWidth = newValue.first.first; bodyHeight = newValue.first.second; progress = newValue.second }
+    }
+
+    private static func ease(_ value: CGFloat, from start: CGFloat, to end: CGFloat) -> CGFloat {
+        let t = min(max((value - start) / (end - start), 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let height = max(bodyHeight, 0) * Self.ease(progress, from: 0, to: 0.6)
+        let half = max(bodyWidth - notch.width, 0) / 2 * Self.ease(progress, from: 0.25, to: 1)
+        let left = rect.midX - notch.width / 2, right = rect.midX + notch.width / 2
+        let shoulder = rect.minY + notch.height
+        var path = Path(roundedRect: CGRect(x: left, y: rect.minY, width: notch.width, height: notch.height + height),
+                        cornerRadii: RectangleCornerRadii(bottomLeading: 14, bottomTrailing: 14), style: .continuous)
+        guard half > 0.25 else { return path }
+        // The part below the menu bar. Its corners grow with it, so it swells out of the notch's sides
+        // instead of appearing as a second box.
+        let top = min(18, half * 0.6, height / 2), bottom = min(14 + 4 * min(half / 18, 1), height / 2)
+        path = path.union(Path(roundedRect: CGRect(x: left - half, y: shoulder, width: notch.width + half * 2, height: height),
+                               cornerRadii: RectangleCornerRadii(topLeading: top, bottomLeading: bottom,
+                                                                 bottomTrailing: bottom, topTrailing: top),
+                               style: .continuous))
+        // Where the notch's side meets the popout's top edge, a concave curve joins them, so the
+        // outline runs from one into the other without a hard inside corner.
+        let fillet = min(10, half * 0.4, height / 2)
+        for (x, direction) in [(left, -1.0), (right, 1.0)] {
+            var patch = Path()
+            patch.move(to: CGPoint(x: x, y: shoulder - fillet))
+            patch.addLine(to: CGPoint(x: x - direction, y: shoulder + 1))
+            patch.addLine(to: CGPoint(x: x + direction * fillet, y: shoulder + 1))
+            patch.addLine(to: CGPoint(x: x + direction * fillet, y: shoulder))
+            patch.addArc(tangent1End: CGPoint(x: x, y: shoulder), tangent2End: CGPoint(x: x, y: shoulder - fillet),
+                         radius: fillet)
+            patch.closeSubpath()
+            path = path.union(patch)
+        }
+        return path
+    }
+}
+
+/// The black shape and its contents. Opening swells the shape out of the notch, then brings the apps
+/// in; closing clears the apps and draws the shape back.
 struct DrawerView: View {
     @ObservedObject var model: DrawerModel
+    /// What the content area holds. It trails `model.mode` on the way shut, so the content can leave
+    /// before the shape does.
+    @State private var shownMode = PanelMode.collapsed
+    @State private var contentSize = CGSize.zero
+    /// The popout's current size below the notch; the animated value.
+    @State private var bodySize = CGSize.zero
+    /// How far out the shape is, 0 to 1. See `NotchShape.progress`.
+    @State private var progress: CGFloat = 0
+    @State private var contentVisible = false
+    @State private var sequence: Task<Void, Never>?
 
     var body: some View {
-        VStack(spacing: 0) {
-            Color.clear.frame(height: model.notchSize.height)
-            if model.expanded { content.transition(.opacity) }
+        let shape = NotchShape(notch: model.notchSize, bodyWidth: bodySize.width, bodyHeight: bodySize.height,
+                               progress: progress)
+        ZStack(alignment: .top) {
+            shape.fill(.black)
+            if shownMode != .collapsed {
+                content
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: {
+                        contentSize = $0
+                        retarget()
+                    }
+                    .modifier(ContentPhase(hidden: !contentVisible))
+                    .allowsHitTesting(contentVisible)
+                    .padding(.top, model.notchSize.height)
+                    .mask(shape)
+            }
+            // Covers the notch. Clicking it (the cursor can go behind the notch) opens or closes the grid.
+            Button { model.mode = model.mode == .open ? .glance : .open } label: {
+                Color.clear.frame(width: model.notchSize.width, height: model.notchSize.height)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.mode == .open ? "Show less" : "Show all")
         }
-        .frame(width: model.expanded ? DrawerModel.width : model.notchSize.width,
-               height: model.expanded ? model.expandedHeight : model.notchSize.height,
-               alignment: .top)
-        .background(.black)
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14))
-        .frame(width: DrawerModel.width, height: DrawerModel.maxHeight, alignment: .top)
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: model.expanded)
-        .animation(.default, value: model.expandedHeight)
+        .frame(width: DrawerModel.panelWidth, height: DrawerModel.maxHeight, alignment: .top)
+        .foregroundStyle(.white)
+        .onAppear { shownMode = model.mode }
+        .onChange(of: model.mode) { _, mode in
+            if mode != .collapsed { shownMode = mode }
+            retarget()
+        }
+    }
+
+    /// Moves the shape towards what the current mode needs. Called when the mode changes and when the
+    /// content's measured size does, so it is safe to call repeatedly; each call replaces the last.
+    private func retarget() {
+        let closing = model.mode == .collapsed
+        // Opening waits for the content's first measurement, which calls this again.
+        guard closing || contentSize != .zero else { return }
+        let notchWidth = model.notchSize.width
+        let target = closing ? CGSize(width: notchWidth, height: 0)
+                             : CGSize(width: max(contentSize.width, notchWidth), height: contentSize.height)
+        // Where the shape is heading, so the controller doesn't treat the cursor as outside mid-animation.
+        model.shapeSize = CGSize(width: target.width, height: model.notchSize.height + target.height)
+        let fromRest = progress < 0.01
+        sequence?.cancel()
+        sequence = Task { @MainActor in
+            func pause(_ milliseconds: Int) async -> Bool {
+                try? await Task.sleep(for: .milliseconds(milliseconds))
+                return !Task.isCancelled
+            }
+            if closing {
+                withAnimation(.easeOut(duration: 0.1)) { contentVisible = false }
+                guard await pause(50) else { return }
+                withAnimation(.spring(response: 0.42, dampingFraction: 1)) { progress = 0 }
+                guard await pause(480) else { return }
+                shownMode = .collapsed
+                contentSize = .zero
+                bodySize = .zero
+            } else if fromRest {
+                bodySize = target
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) { progress = 1 }
+                guard await pause(210) else { return }
+                withAnimation(.easeOut(duration: 0.26)) { contentVisible = true }
+            } else {
+                // Already out: between the strip and the grid, or interrupted part-way.
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                    bodySize = target
+                    progress = 1
+                }
+                withAnimation(.easeOut(duration: 0.2)) { contentVisible = true }
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {
         let rows = model.rows
-        VStack(spacing: 0) {
-            Spacer().frame(height: 8)
-            if !model.snapshot.trusted {
-                message("Notchbar needs Accessibility access to read the menu bar.")
+        if !model.snapshot.trusted {
+            VStack(spacing: 6) {
+                Text("Notchbar needs Accessibility access to read the menu bar.").foregroundStyle(secondary)
                 Button("Open Accessibility Settings") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.blue)
-                .frame(height: DrawerModel.messageHeight)
-            } else if rows.isEmpty {
-                message(model.snapshot.problem ?? "Nothing is hidden on this display.")
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(rows) { row in
-                            RowView(row: row) { model.onActivate(row) }
-                        }
-                    }
-                }
-                .scrollIndicators(.never)
             }
-            Spacer(minLength: 6)
-            footer
+            .font(.system(size: 12))
+            .padding(14)
+        } else if rows.isEmpty {
+            Text(model.snapshot.problem ?? "Nothing is hidden on this display.")
+                .font(.system(size: 12))
+                .foregroundStyle(secondary)
+                .padding(14)
+        } else if shownMode == .glance {
+            GlanceStrip(rows: rows, model: model).transition(.opacity)
+        } else {
+            OpenPanel(rows: rows, model: model).transition(.opacity)
         }
-        .font(.system(size: 12))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 8)
-    }
-
-    private func message(_ text: String) -> some View {
-        Text(text)
-            .foregroundStyle(.white.opacity(0.6))
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: DrawerModel.messageHeight)
-    }
-
-    private var footer: some View {
-        HStack {
-            if model.snapshot.trusted {
-                Text("\(model.snapshot.hidden.count) hidden")
-            }
-            Spacer()
-            Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain)
-        }
-        .foregroundStyle(.white.opacity(0.45))
-        .font(.system(size: 11))
-        .padding(.horizontal, 8)
-        .frame(height: DrawerModel.footerHeight)
     }
 }
 
-private struct RowView: View {
+/// How the content enters and leaves the shape: blurred, faint and slightly small, anchored at the notch.
+private struct ContentPhase: ViewModifier {
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: hidden ? 8 : 0)
+            .opacity(hidden ? 0 : 1)
+            .scaleEffect(hidden ? 0.92 : 1, anchor: .top)
+    }
+}
+
+// MARK: - Glance
+
+/// One row of chips: items with something to read, then icon-only ones.
+private struct GlanceStrip: View {
+    let rows: [DrawerRow]
+    let model: DrawerModel
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            strip
+            ScrollView(.horizontal) { strip }
+                .scrollIndicators(.never)
+                .frame(width: DrawerModel.panelWidth - 20)
+        }
+    }
+
+    private var strip: some View {
+        let live = rows.filter(\.isLive), quiet = rows.filter { !$0.isLive }
+        return HStack(spacing: 6) {
+            ForEach(live) { row in Chip(row: row) { model.onActivate(row) } }
+            if !live.isEmpty, !quiet.isEmpty {
+                Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 20).padding(.horizontal, 3)
+            }
+            ForEach(quiet) { row in Chip(row: row) { model.onActivate(row) } }
+            Button { model.mode = .open } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(secondary)
+                    .frame(width: 28, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show all")
+        }
+        .padding(8)
+    }
+}
+
+private struct Chip: View {
     let row: DrawerRow
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
-        if !row.isClickable {
-            label
-        } else {
-            Button(action: action) {
-                label
-                    .background(.white.opacity(hovering ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 7))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onHover { hovering = $0 }
-        }
-    }
-
-    private var label: some View {
-        HStack(spacing: 8) {
-            Group {
-                if let icon = row.icon {
-                    Image(nsImage: icon).resizable()
-                } else {
-                    Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.white.opacity(0.6))
-                }
-            }
-            .frame(width: 18, height: 18)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(row.name).lineLimit(1)
-                if let detail = row.detail {
-                    Text(detail)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.55))
+        Button(action: action) {
+            HStack(spacing: 6) {
+                RowIcon(row: row, size: 16)
+                if row.isLive {
+                    Text(row.text)
+                        .font(.system(size: 12, weight: .semibold))
+                        .monospacedDigit()
                         .lineLimit(1)
                 }
             }
-            Spacer(minLength: 8)
-            Text(row.text)
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.65))
-                .lineLimit(1)
+            .padding(.horizontal, row.isLive ? 10 : 8)
+            .frame(height: 32)
+            .frame(maxWidth: 190)
+            .fixedSize()
+            .background(row.isLive ? surface : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                if hovering { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.1)) }
+            }
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 8)
-        .frame(height: row.height)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        // Not `.disabled`, which would dim a readout that is still worth reading.
+        .allowsHitTesting(row.isClickable)
+        .onHover { hovering = $0 }
+        .help(row.name)
+        .accessibilityLabel(row.isLive ? "\(row.name), \(row.text)" : row.name)
+    }
+}
+
+// MARK: - Open
+
+/// The grid: a card for each item with something to say, and a dock of icons for the rest.
+private struct OpenPanel: View {
+    let rows: [DrawerRow]
+    let model: DrawerModel
+
+    private var unit: CGFloat {
+        let inner = DrawerModel.openWidth - 28
+        return (inner - DrawerModel.gap * CGFloat(DrawerModel.columns - 1)) / CGFloat(DrawerModel.columns)
+    }
+
+    var body: some View {
+        let cards = DrawerModel.cardRows(rows), quiet = rows.filter { !$0.isLive }
+        let gridHeight = CGFloat(cards.count) * (DrawerModel.cardHeight + DrawerModel.gap) - DrawerModel.gap
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Text("\(rows.count) tucked away").font(.system(size: 11)).foregroundStyle(secondary)
+            }
+            .padding(.horizontal, 4)
+            if !cards.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: DrawerModel.gap) {
+                        ForEach(cards.indices, id: \.self) { index in
+                            HStack(spacing: DrawerModel.gap) {
+                                ForEach(cards[index]) { card in
+                                    Card(row: card.row, wide: card.span > 1, model: model)
+                                        .frame(width: unit * CGFloat(card.span) + DrawerModel.gap * CGFloat(card.span - 1),
+                                               height: DrawerModel.cardHeight)
+                                }
+                            }
+                        }
+                    }
+                }
+                .scrollIndicators(.never)
+                .frame(height: min(gridHeight, DrawerModel.maxHeight - 150))
+            }
+            HStack(spacing: 6) {
+                if !quiet.isEmpty {
+                    Text("No live data").font(.system(size: 11)).foregroundStyle(secondary).padding(.trailing, 4)
+                    ForEach(quiet) { row in Chip(row: row) { model.onActivate(row) } }
+                }
+                Spacer()
+                Button("Quit Notchbar") { NSApp.terminate(nil) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11))
+                    .foregroundStyle(secondary)
+            }
+            .padding(.horizontal, 4)
+            .frame(minHeight: 32)
+        }
+        .padding(14)
+        .frame(width: DrawerModel.openWidth)
+    }
+}
+
+private struct Card: View {
+    let row: DrawerRow
+    let wide: Bool
+    let model: DrawerModel
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                RowIcon(row: row, size: 14)
+                Text(row.name).font(.system(size: 11, weight: .medium)).foregroundStyle(secondary).lineLimit(1)
+                Spacer(minLength: 4)
+                ForEach(row.buttons) { button in
+                    Button(button.title) { model.onOpenURL(button.url) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 8)
+                        .frame(height: 22)
+                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+            }
+            .frame(height: 22)
+            Text(row.text)
+                .font(.system(size: 22, weight: .bold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(height: 27)
+            if let progress = row.progress {
+                Capsule().fill(.white.opacity(0.18)).frame(height: 4).overlay(alignment: .leading) {
+                    GeometryReader { geometry in
+                        Capsule().fill(row.tint ?? .white.opacity(0.85)).frame(width: geometry.size.width * progress)
+                    }
+                }
+            }
+            if let detail = row.detail {
+                Text(detail).font(.system(size: 11)).foregroundStyle(secondary).lineLimit(wide ? 1 : 2)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            if hovering, row.isClickable {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.07)).allowsHitTesting(false)
+            }
+        }
+        .contentShape(Rectangle())
+        // A tap, not a Button, so the card's own buttons still take their clicks.
+        .onTapGesture { if row.isClickable { model.onActivate(row) } }
+        .onHover { hovering = $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(row.name), \(row.text)")
+        .accessibilityAddTraits(row.isClickable ? .isButton : [])
+    }
+}
+
+private struct RowIcon: View {
+    let row: DrawerRow
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let icon = row.icon {
+                Image(nsImage: icon).resizable()
+            } else {
+                Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(row.tint ?? secondary)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }

@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 enum Main {
     static func main() {
         let app = NSApplication.shared
+        if Snapshot.runIfRequested() { return }
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)

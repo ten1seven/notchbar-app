@@ -25,20 +25,28 @@ such as `nordic.json`.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `text` | yes | The short readout, shown on the right of the row. |
+| `text` | yes | The short readout: the chip's text and the card's headline. |
 | `detail` | no | A second, dimmer line under the name. One line; it is truncated if long. |
 | `bundleId` | no | The publishing app's bundle identifier. Ties the data to that app's menu bar item. |
 | `title` | no | Row name, for publishers with no app behind them. Defaults to the app's name, then the file name. |
-| `action` | no | A URL opened when the row is clicked, such as `myapp://open`. See below. |
+| `action` | no | A URL opened when the item is clicked, such as `myapp://open`. See below. |
+| `progress` | no | A number from 0 to 1, drawn as a bar on the item's card. Without it, a readout containing a percentage ("82%") gets a bar anyway. |
+| `tint` | no | Colour of the bar: a system colour name (`red`, `orange`, `yellow`, `green`, `mint`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `pink`, `gray`) or `#RRGGBB`. |
+| `actions` | no | Up to two buttons on the card, each `{"title": "Pause", "url": "myapp://pause"}`. |
 | `ttl` | no | Seconds after the file's last modification at which the data is ignored. |
 
 ## How it is shown
+
+Hovering the notch shows one row of chips: each item's icon and `text`. Clicking the notch or the
+chevron opens a grid with a card per item: `text` large, then the bar, then `detail`. A readout of
+up to eight characters gets a narrow card with two lines of `detail`; a longer one, or one with
+buttons, gets a wide card with one line. Items with no readout appear as icons only.
 
 - **`bundleId` matches a hidden menu bar item:** the published `text` replaces the readout Notchbar
   would otherwise read through Accessibility, and `detail` is added. Clicking the row still opens
   the item.
 - **`bundleId` matches an item that is visible in the bar:** nothing is shown; the bar already has it.
-- **No `bundleId`, or no menu bar item for it:** the data gets its own row, which is clickable
+- **No `bundleId`, or no menu bar item for it:** the data gets its own chip and card, clickable
   only if it has an `action`. This is how a script can stand in for a menu bar app.
 - **`bundleId` of an app that isn't running:** nothing is shown. The file was left behind, so an
   event-driven app that sets no `ttl` is still safe after a crash.

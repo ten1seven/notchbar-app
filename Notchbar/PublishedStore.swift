@@ -12,8 +12,20 @@ struct PublishedItem {
     let detail: String?
     /// Opened when the row is clicked, instead of clicking the app's menu bar item.
     let action: URL?
+    /// 0...1, drawn as a bar. Nil when the publisher gave none.
+    let progress: Double?
+    /// A colour name ("orange") or "#RRGGBB" for the bar and glyph.
+    let tint: String?
+    /// Up to two buttons shown on the item's card.
+    let buttons: [PublishedButton]
     /// After this the item is ignored, so a publisher that died doesn't leave stale data on show.
     let expires: Date?
+}
+
+struct PublishedButton: Identifiable {
+    var id: String { title }
+    let title: String
+    let url: URL
 }
 
 /// Watches `~/Library/Application Support/Notchbar/items/` for `*.json` files.
@@ -34,7 +46,15 @@ final class PublishedStore {
         let text: String
         let detail: String?
         let action: String?
+        let progress: Double?
+        let tint: String?
+        let actions: [Button]?
         let ttl: Double?
+
+        struct Button: Decodable {
+            let title: String
+            let url: String
+        }
     }
 
     /// A publisher's own URL, e.g. `nordicconditions://open`. File URLs are refused: a status file
@@ -88,6 +108,10 @@ final class PublishedStore {
                 items.append(PublishedItem(name: url.deletingPathExtension().lastPathComponent,
                                            bundleId: file.bundleId, title: file.title, text: file.text,
                                            detail: file.detail, action: Self.actionURL(file.action),
+                                           progress: file.progress.map { min(max($0, 0), 1) }, tint: file.tint,
+                                           buttons: (file.actions ?? []).prefix(2).compactMap { button in
+                                               Self.actionURL(button.url).map { PublishedButton(title: button.title, url: $0) }
+                                           },
                                            expires: file.ttl.map { modified.addingTimeInterval($0) }))
             } catch {
                 Self.log.warning("\(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
