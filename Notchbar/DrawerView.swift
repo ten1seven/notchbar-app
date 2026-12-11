@@ -315,7 +315,8 @@ private struct RestingItem: View {
     var body: some View {
         HStack(spacing: 5) {
             if barsOnly {
-                SoundBars(color: .white)
+                // In the cover's colour when it has one, so the two sides of the notch belong together.
+                SoundBars(color: row.media?.accent != nil ? row.tint ?? .white : .white)
             } else {
                 RowIcon(row: row, size: Self.iconSize(row))
             }
@@ -982,6 +983,13 @@ private struct Card: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            // The Now Playing card takes a wash of its cover's colour, strongest behind the cover.
+            if row.media?.accent != nil, let tint = row.tint {
+                LinearGradient(colors: [tint.opacity(0.34), tint.opacity(0.06)], startPoint: .leading, endPoint: .trailing)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+        }
         .background(surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             if hovering, row.isClickable {
@@ -1030,6 +1038,9 @@ private struct MediaCard: View {
     let media: MediaInfo
     let model: DrawerModel
 
+    /// The cover's colour, when it has one.
+    private var accent: Color? { media.accent != nil ? row.tint : nil }
+
     var body: some View {
         HStack(spacing: 12) {
             Group {
@@ -1062,7 +1073,7 @@ private struct MediaCard: View {
                     TimelineView(.periodic(from: .now, by: media.playing ? 1 : 3600)) { context in
                         Capsule().fill(.white.opacity(0.18)).frame(height: 4).overlay(alignment: .leading) {
                             GeometryReader { geometry in
-                                Capsule().fill(.white.opacity(0.85))
+                                Capsule().fill(accent ?? .white.opacity(0.85))
                                     .frame(width: geometry.size.width * (media.progress(at: context.date) ?? 0))
                             }
                         }

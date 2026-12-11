@@ -76,10 +76,16 @@ enum Snapshot {
         }
         // `--now-playing-sample` adds the Now Playing widget with a made-up track.
         if arguments.contains("--now-playing-sample") {
-            // A stand-in cover: a two-colour gradient.
+            // A stand-in cover: a two-colour gradient. `--cover warm|dark|grey` picks another.
+            let style = arguments.firstIndex(of: "--cover").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+            let ends: (NSColor, NSColor) = switch style {
+            case "warm": (NSColor(red: 0.55, green: 0.08, blue: 0.10, alpha: 1), NSColor(red: 0.98, green: 0.62, blue: 0.20, alpha: 1))
+            case "dark": (NSColor(red: 0.03, green: 0.03, blue: 0.04, alpha: 1), NSColor(red: 0.10, green: 0.22, blue: 0.12, alpha: 1))
+            case "grey": (NSColor(white: 0.12, alpha: 1), NSColor(white: 0.75, alpha: 1))
+            default: (NSColor(red: 0.10, green: 0.28, blue: 0.62, alpha: 1), NSColor(red: 0.36, green: 0.72, blue: 0.86, alpha: 1))
+            }
             let cover = NSImage(size: NSSize(width: 160, height: 160), flipped: false) { rect in
-                NSGradient(starting: NSColor(red: 0.10, green: 0.28, blue: 0.62, alpha: 1),
-                           ending: NSColor(red: 0.36, green: 0.72, blue: 0.86, alpha: 1))?.draw(in: rect, angle: 60)
+                NSGradient(starting: ends.0, ending: ends.1)?.draw(in: rect, angle: 60)
                 return true
             }
             var info = MediaInfo(title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue", playing: true)

@@ -7,7 +7,10 @@ struct MediaInfo {
     var artist: String?
     var album: String?
     var playing: Bool
-    var artwork: NSImage?
+    var artwork: NSImage? { didSet { accent = artwork.flatMap(CoverColor.accent) } }
+    /// The cover's own colour, which the widget dresses itself in. Nil without a cover, or with a
+    /// grey one.
+    private(set) var accent: String?
     /// Seconds into the track at `positionAt`, and the track's length. Nil until the player has
     /// been asked.
     var position: Double?
@@ -243,7 +246,7 @@ final class NowPlayingWidget: ObservableObject {
             name: name, bundleId: nil, title: track.player.name, text: short,
             detail: [info.artist, info.album].compactMap { $0 }.joined(separator: " · "),
             action: NSWorkspace.shared.urlForApplication(withBundleIdentifier: track.player.bundleId),
-            progress: nil, tint: track.player.tint,
+            progress: nil, tint: info.accent ?? track.player.tint,
             buttons: [control("Previous", "backward.fill", "previous"),
                       info.playing ? control("Pause", "pause.fill", "playpause") : control("Play", "play.fill", "playpause"),
                       control("Next", "forward.fill", "next")],
