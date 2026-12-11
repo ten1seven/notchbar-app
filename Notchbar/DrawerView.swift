@@ -298,13 +298,14 @@ private struct RestingItem: View {
 
     /// Glyph plus the padding below.
     static func compactWidth(_ row: DrawerRow) -> CGFloat { iconSize(row) + inner(row) + outer(row) }
-    /// A picture sits the same distance from the edge of the black as from its top and bottom.
+    /// A picture sits a little further from the edge of the black than from its top and bottom: the
+    /// rounded corner beside it eats into the room.
     private static func isPicture(_ row: DrawerRow) -> Bool { if case .picture = row.glyph { return true }; return false }
-    static func outer(_ row: DrawerRow) -> CGFloat { isPicture(row) ? 6 : 11 }
+    static func outer(_ row: DrawerRow) -> CGFloat { isPicture(row) ? 9 : 11 }
     static func inner(_ row: DrawerRow) -> CGFloat { isPicture(row) ? 6 : 4 }
     /// A picture, such as an album cover, is drawn larger than a glyph: it has detail to show.
     static func iconSize(_ row: DrawerRow) -> CGFloat {
-        if case .picture = row.glyph { return 20 }
+        if case .picture = row.glyph { return 18 }
         return 14
     }
     /// The sound bars are slighter than a glyph, so they are packed tighter and may sit closer to
@@ -504,6 +505,11 @@ struct DrawerView: View {
             if let item = placed[onLeft]!.first(where: { $0.row.media?.playing == true }),
                RestingItem.barsWidth + RestingItem.barsMargin <= free[!onLeft]! {
                 placed[!onLeft]!.append(Placed(row: item.row, width: RestingItem.barsWidth, compact: true, bars: true))
+            } else if placed[onLeft]!.count == 1, let item = placed[onLeft]!.first, item.row.media?.playing == true,
+                      item.width + RestingItem.barsWidth + DrawerModel.restingMargin <= free[onLeft]! {
+                // No room across the notch: rather than vanish, the bars sit between the cover and
+                // the notch.
+                placed[onLeft]!.insert(Placed(row: item.row, width: RestingItem.barsWidth, compact: true, bars: true), at: 0)
             }
         }
         return placed
