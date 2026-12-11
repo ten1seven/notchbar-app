@@ -736,6 +736,20 @@ private struct OpenPanel: View {
                 .frame(height: min(gridHeight, DrawerModel.maxHeight - 150))
             }
             HStack(spacing: 6) {
+                Button {
+                    model.mode = .collapsed
+                    SettingsWindow.shared.show()
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 13))
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(secondary)
+                .help("Settings")
+                .accessibilityLabel("Settings")
+                .padding(.trailing, 4)
                 if !quiet.isEmpty {
                     Text("No live data").font(.system(size: 11)).foregroundStyle(secondary).padding(.trailing, 4)
                     ForEach(quiet) { row in Chip(row: row) { model.onActivate(row) } }

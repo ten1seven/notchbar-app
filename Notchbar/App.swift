@@ -9,6 +9,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         controller = NotchPanelController()
     }
+
+    /// Opening the app while it is already running: with no Dock icon or menu bar item, this is
+    /// the way in from Finder or Spotlight.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        SettingsWindow.shared.show()
+        return false
+    }
 }
 
 @main

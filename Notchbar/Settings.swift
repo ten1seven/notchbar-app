@@ -1,0 +1,87 @@
+import AppKit
+import ApplicationServices
+import ServiceManagement
+import SwiftUI
+
+/// The settings window. Notchbar has no menu bar item or Dock icon, so it is reached from the open
+/// panel's footer, or by opening the app again while it is running.
+@MainActor
+final class SettingsWindow {
+    static let shared = SettingsWindow()
+    private var window: NSWindow?
+
+    func show() {
+        if window == nil {
+            let host = NSHostingView(rootView: SettingsView())
+            let made = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
+                                styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            made.title = "Notchbar Settings"
+            made.isReleasedWhenClosed = false
+            made.contentView = host
+            made.center()
+            window = made
+        }
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+    }
+}
+
+private struct SettingsView: View {
+    @State private var login = SMAppService.mainApp.status
+    @State private var loginError: String?
+    @State private var trusted = AXIsProcessTrusted()
+
+    private var inApplications: Bool { Bundle.main.bundlePath.hasPrefix("/Applications/") }
+    private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Launch at login", isOn: Binding(get: { login == .enabled }, set: setLaunchAtLogin))
+                if login == .requiresApproval {
+                    note("Notchbar is waiting to be allowed under Login Items.")
+                    Button("Open Login Items Settings") { SMAppService.openSystemSettingsLoginItems() }
+                }
+                if let loginError { note(loginError).foregroundStyle(.red) }
+                if !inApplications {
+                    note("This copy is running from outside the Applications folder. Launch at login starts this copy, so it stops working if the copy is moved or rebuilt elsewhere.")
+                }
+            }
+            Section("Accessibility") {
+                LabeledContent("Reading the menu bar", value: trusted ? "Allowed" : "Not allowed")
+                if !trusted {
+                    note("Notchbar needs Accessibility to see which menu bar items are hidden and to open them.")
+                    Button("Open Accessibility Settings") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                    }
+                }
+            }
+            Section {
+                LabeledContent("Version", value: version)
+                Button("Quit Notchbar") { NSApp.terminate(nil) }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 400)
+        .fixedSize(horizontal: false, vertical: true)
+        // Both can change in System Settings while this window is open.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            login = SMAppService.mainApp.status
+            trusted = AXIsProcessTrusted()
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginError = nil
+        } catch {
+            loginError = "Couldn't change it: \(error.localizedDescription)"
+        }
+        login = SMAppService.mainApp.status
+    }
+}

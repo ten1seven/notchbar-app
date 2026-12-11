@@ -12,6 +12,9 @@ targets:
       properties:
         LSUIElement: true
         CFBundleDisplayName: Notchbar
+        CFBundleIconFile: AppIcon
+        CFBundleShortVersionString: "0.1.0"
+        LSApplicationCategoryType: public.app-category.utilities
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jeremyfields.Notchbar
