@@ -210,7 +210,9 @@ final class DrawerModel: ObservableObject {
     static func cardRows(_ rows: [DrawerRow]) -> [[PlacedCard]] {
         var result: [[PlacedCard]] = []
         var used = columns
-        for row in rows where row.isLive {
+        // Built-in widgets lead the grid, so the agenda is never below the fold. The strip keeps
+        // bar order.
+        for row in rows.filter({ $0.agenda != nil }) + rows.filter({ $0.agenda == nil }) where row.isLive {
             if used + row.span > columns {
                 result.append([])
                 used = 0
