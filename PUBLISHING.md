@@ -55,7 +55,13 @@ An item that publishes `"live": true` is shown in the menu bar row against the n
 is closed: its glyph and readout, as an extension of the notch itself. Set it only while something is
 happening, such as a running timer, and clear it when that ends.
 
-- One item is shown at a time: the first, in menu bar order, that asks.
+- One item is shown at a time: of those asking, the one that started asking most recently. When
+  it stops, the spot goes back to whichever is still live.
+- `live` can be an object instead of `true`, to give the spot its own short readout and leave
+  `text` for the chip and card: `"live": { "text": "CI 2" }`, `"live": { "startedAt": 1796960000 }`
+  for a time Notchbar counts up from, or `endsAt` for one it counts down to. Text and a time can
+  be combined. An empty `text` shows the glyph alone. Keep it to a few characters: there is
+  seldom room for more.
 - It goes on a side with room for the glyph and readout, the right first, and stays there while
   that holds. The right belongs to menu bar items and the
   left to the front app's menus, so the room changes as apps and items do.

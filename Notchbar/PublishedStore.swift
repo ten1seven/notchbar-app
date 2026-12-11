@@ -22,6 +22,9 @@ struct PublishedItem {
     let glyph: Glyph?
     /// Asks to be shown beside the notch while the panel is closed.
     let live: Bool
+    /// What to show there, when it isn't the item's own readout: a short text, a time, or both.
+    let liveText: String?
+    let liveClock: Clock?
     /// A time Notchbar counts to or from, in place of `text`.
     let clock: Clock?
     /// Something worth interrupting for, shown once.
@@ -86,13 +89,34 @@ final class PublishedStore {
         let tint: String?
         let symbol: String?
         let icon: String?
-        let live: Bool?
+        let live: Live?
         let endsAt: Double?
         let startedAt: Double?
         let duration: Double?
         let actions: [Button]?
         let alert: Alert?
         let ttl: Double?
+
+        /// `true`, or an object saying what the spot beside the notch should read.
+        struct Live: Decodable {
+            var on = true
+            var text: String?
+            var endsAt: Double?
+            var startedAt: Double?
+
+            private enum Key: String, CodingKey { case text, endsAt, startedAt }
+
+            init(from decoder: Decoder) throws {
+                if let flag = try? decoder.singleValueContainer().decode(Bool.self) {
+                    on = flag
+                    return
+                }
+                let values = try decoder.container(keyedBy: Key.self)
+                text = try values.decodeIfPresent(String.self, forKey: .text)
+                endsAt = try values.decodeIfPresent(Double.self, forKey: .endsAt)
+                startedAt = try values.decodeIfPresent(Double.self, forKey: .startedAt)
+            }
+        }
 
         struct Alert: Decodable {
             let id: String
@@ -183,7 +207,11 @@ final class PublishedStore {
                                            },
                                            glyph: Self.glyph(symbol: file.symbol, icon: file.icon,
                                                              file: url.lastPathComponent),
-                                           live: file.live ?? false,
+                                           live: file.live?.on ?? false,
+                                           liveText: file.live?.text,
+                                           liveClock: file.live?.endsAt.map {
+                                               .countdown(to: Date(timeIntervalSince1970: $0), duration: nil)
+                                           } ?? file.live?.startedAt.map { .elapsed(since: Date(timeIntervalSince1970: $0)) },
                                            clock: file.endsAt.map {
                                                .countdown(to: Date(timeIntervalSince1970: $0), duration: file.duration)
                                            } ?? file.startedAt.map { .elapsed(since: Date(timeIntervalSince1970: $0)) },

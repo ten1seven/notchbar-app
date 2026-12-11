@@ -21,19 +21,33 @@ struct DrawerRow: Identifiable {
     var showsAtRest = false
     var clock: Clock?
 
-    /// The readout at a moment: the clock's, if there is one, else the published text.
-    func readout(at now: Date) -> String {
-        switch clock {
-        case .countdown(let end, _):
-            let left = Int(max(end.timeIntervalSince(now), 0).rounded(.up))
-            return left >= 3600 ? String(format: "%d:%02d:%02d", left / 3600, left / 60 % 60, left % 60)
-                                : String(format: "%d:%02d", left / 60, left % 60)
-        case .elapsed(let start):
-            let minutes = Int(max(now.timeIntervalSince(start), 0)) / 60
-            return String(format: "%d:%02d", minutes / 60, minutes % 60)
-        case nil:
-            return text
+    /// The published file this row's data came from, if any.
+    var source: String?
+    /// What the spot beside the notch reads, when the publisher gave it something of its own.
+    var restingText: String?
+    var restingClock: Clock?
+
+    private static func time(_ clock: Clock, at now: Date) -> String {
+        let seconds: Int = switch clock {
+        case .countdown(let end, _): Int(max(end.timeIntervalSince(now), 0).rounded(.up))
+        case .elapsed(let start): Int(max(now.timeIntervalSince(start), 0))
         }
+        return seconds >= 3600 ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+                               : String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    /// The readout at a moment: the clock's, if there is one, else the published text.
+    func readout(at now: Date) -> String { clock.map { Self.time($0, at: now) } ?? text }
+
+    /// Whether the spot beside the notch needs redrawing every second.
+    var restingTicks: Bool { restingClock != nil || (restingText == nil && clock != nil) }
+
+    /// What the spot beside the notch reads: the publisher's live text and time if it gave either,
+    /// else the item's own readout. Empty means the glyph says it all.
+    func restingReadout(at now: Date) -> String {
+        guard restingText != nil || restingClock != nil else { return readout(at: now) }
+        return [restingText, restingClock.map { Self.time($0, at: now) }]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     func progress(at now: Date) -> Double? {
@@ -85,7 +99,14 @@ final class DrawerModel: ObservableObject {
 
     @Published var mode = PanelMode.collapsed
     @Published var snapshot = LayoutSnapshot()
-    @Published var published: [PublishedItem] = []
+    @Published var published: [PublishedItem] = [] {
+        didSet {
+            let now = Date()
+            let live = Set(published.filter(\.live).map(\.name))
+            liveSince = liveSince.filter { live.contains($0.key) }
+            for name in live where liveSince[name] == nil { liveSince[name] = now }
+        }
+    }
     @Published var notchSize = CGSize(width: 185, height: 32)
     /// What `.moment` shows.
     @Published var moment: Moment?
@@ -142,14 +163,28 @@ final class DrawerModel: ObservableObject {
                             published p: PublishedItem?) -> DrawerRow {
         DrawerRow(id: id, name: name, icon: icon, text: text, detail: p?.detail, item: item, action: p?.action,
                   progress: p?.progress ?? percent(in: text), tint: p?.tint.flatMap(Color.init(named:)),
-                  buttons: p?.buttons ?? [], glyph: p?.glyph, showsAtRest: p?.live ?? false, clock: p?.clock)
+                  buttons: p?.buttons ?? [], glyph: p?.glyph, showsAtRest: p?.live ?? false, clock: p?.clock,
+                  source: p?.name, restingText: p?.liveText, restingClock: p?.liveClock)
     }
 
     /// Room kept clear between a resting item and whatever the menu bar has next to it.
     static let restingMargin: CGFloat = 10
 
-    /// The item shown beside the notch while the panel is closed: the first, in bar order, that asked.
-    var restingRow: DrawerRow? { snapshot.trusted ? rows.first(where: \.showsAtRest) : nil }
+    /// When each published file last started asking for the spot beside the notch.
+    private var liveSince: [String: Date] = [:]
+
+    /// The item shown beside the notch while the panel is closed: of those asking, the one that
+    /// started asking most recently, so a build takes over from an hour-long timer and hands the
+    /// spot back when it ends. Ties, such as everything live at launch, go to bar order.
+    var restingRow: DrawerRow? {
+        guard snapshot.trusted else { return nil }
+        var best: (row: DrawerRow, since: Date)?
+        for row in rows where row.showsAtRest {
+            let since = row.source.flatMap { liveSince[$0] } ?? .distantPast
+            if best == nil || since > best!.since { best = (row, since) }
+        }
+        return best?.row
+    }
     /// How wide the resting item is drawn; zero when there is none. The controller treats it as
     /// part of the notch when watching for the cursor.
     var restingWidth: CGFloat = 0
@@ -250,11 +285,13 @@ private struct RestingItem: View {
     var body: some View {
         HStack(spacing: 5) {
             RowIcon(row: row, size: 14)
-            if !compact {
-                Readout(row: row)
-                    .font(.system(size: 12, weight: .semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
+            if !compact, !row.restingReadout(at: .now).isEmpty {
+                TimelineView(.periodic(from: .now, by: row.restingTicks ? 1 : 3600)) { context in
+                    Text(row.restingReadout(at: context.date))
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
             }
         }
         .foregroundStyle(.white)
@@ -264,7 +301,7 @@ private struct RestingItem: View {
         .frame(height: height)
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.name), \(row.readout(at: .now))")
+        .accessibilityLabel("\(row.name), \(row.restingReadout(at: .now))")
     }
 }
 private let surface = Color(white: 0.11)
