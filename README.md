@@ -1,0 +1,82 @@
+# Notchbar
+
+[Website](https://ten1seven.github.io/notchbar-app/) · [Publishing guide](PUBLISHING.md) · macOS 15 or later, on a MacBook with a notch. An early preview: there is no download yet, so you build it yourself.
+
+When menu bar items don't fit beside a MacBook's notch, macOS stops drawing them. Notchbar turns the notch into a place to find them again, with live readouts, buttons and alerts from apps that publish to it.
+
+![Notchbar: the notch opened into a row of live readouts](docs/img/og.png)
+
+## How it works
+
+Notchbar draws one black shape that grows out of the notch, in four sizes.
+
+- **At rest**: up to two things that are happening right now sit against the notch, one on each side: a running timer, a build, a session at work. The newest gets the better side. Each shows its glyph and a short readout where that fits, the glyph alone where only that does, and nothing otherwise.
+- **Glance**: hover the notch for one row of the items macOS has tucked away, in your menu bar's order, each with its current readout.
+- **Open**: click the notch for a card per app, with a bar, a detail line and buttons. The cog at the bottom left opens Settings.
+- **Moments**: when an app publishes an alert, the notch opens by itself with one line and a button or two, then closes. Each alert shows once, an app gets at most one every 30 seconds, none appear over a full-screen app, and a right-click silences an app.
+
+Clicking an item runs the action its app published. For an app that publishes nothing, Notchbar asks macOS to show the hidden items and clicks the real one; if macOS never draws that item, there is nothing to click.
+
+## Publishing to it
+
+An app or script writes a small JSON file into `~/Library/Application Support/Notchbar/items/` and rewrites it when something changes. There is no SDK. [PUBLISHING.md](PUBLISHING.md) has the format and the rules, including the one that keeps a publisher from leaving anything behind on a Mac without Notchbar.
+
+These apps publish today: [Menubar Timer](https://github.com/ten1seven/menubar-countdown-timer), [Awake](https://github.com/ten1seven/awake-app), [Nordic Conditions](https://github.com/ten1seven/nordic-conditions-app), [GitHub Status](https://github.com/ten1seven/github-status-app), [Vercel Status](https://github.com/ten1seven/vercel-status-app), [Claude Usage](https://github.com/ten1seven/claude-usage-app), [Meili Status](https://github.com/ten1seven/meili-status) and [Yield](https://github.com/vigetlabs/yield-app).
+
+## Build and install
+
+Requires Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The Xcode project is generated from `project.yml` and isn't checked in. Set `DEVELOPMENT_TEAM` in `project.yml` to your own team first.
+
+```bash
+scripts/install.sh
+```
+
+This generates the project, builds a Release copy, replaces `/Applications/Notchbar.app` and launches it. On first launch, allow Notchbar under System Settings → Privacy & Security → Accessibility: that is how it reads which items are hidden and opens them. It asks for nothing else and makes no network connections.
+
+Notchbar has no Dock icon or menu bar item. To reach Settings (launch at login, the Accessibility status, Quit), use the cog in the open panel, or open Notchbar again while it's running.
+
+Keep the signing identity the same between builds. macOS ties the Accessibility grant to it, and a differently signed copy has to be allowed again.
+
+## Developing
+
+```bash
+xcodegen generate
+xcodebuild -project Notchbar.xcodeproj -scheme Notchbar -configuration Debug -derivedDataPath build build
+```
+
+Run the app with `--snapshot <folder>` to render each state to PNG files and write `layout.txt`, what it measured in the menu bar, without touching the screen:
+
+```bash
+open -n -W build/Build/Products/Debug/Notchbar.app --args --snapshot /tmp/notchbar-snap
+```
+
+Placement decisions for the items beside the notch are logged:
+
+```bash
+/usr/bin/log show --last 5m --info --predicate 'process == "Notchbar" AND category == "resting"' --style compact
+```
+
+## Website
+
+`docs/` is the GitHub Pages site, served from `main`/`docs`: one `index.html` with a working demo of the notch, and `img/`. `.claude/launch.json` serves it locally on port 4173.
+
+## Project layout
+
+```
+Notchbar/
+  App.swift                   App delegate: starts the panel, reopening shows Settings
+  AX.swift                    Accessibility helpers
+  MenuBarLayout.swift         Reads the menu bar through Accessibility: what is hidden, and the free room
+  ItemOpener.swift            Opens a hidden item: its published action, or a click on the real one
+  PublishedStore.swift        Watches the items folder and decodes published files
+  NotchPanelController.swift  The window over the notch, hover and click handling, moments
+  DrawerView.swift            The notch shape and its four sizes
+  Settings.swift              Settings window and launch at login
+  Snapshot.swift              --snapshot rendering
+scripts/
+  install.sh                  Build and install into /Applications
+  make-icon.swift             Draws the app icon
+Spike/                        The first experiments, and a script that restores the display's notch mode
+design/                       Renders of each state
+docs/                         The website
+```
