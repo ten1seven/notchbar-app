@@ -42,6 +42,9 @@ final class NotchPanelController {
     // Geometry of the notch display. `notchRect` is AppKit coordinates; the others are CoreGraphics.
     private var notchRect = CGRect.zero
     private var notchScreenCG = CGRect.zero
+    private var notchDisplay: CGDirectDisplayID?
+    /// The notch display is showing a full-screen app, so the panel is out of sight.
+    private var fullScreen = false
     /// The shape's outline at the last check, and an earlier one the cursor may still be in.
     private var watchedShape: CGRect?
     private var graceShape: CGRect?
@@ -100,7 +103,10 @@ final class NotchPanelController {
         // The space beside the notch depends on the front app's menus.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.refresh() }
+        ) { [weak self] _ in self?.updateFullScreen(); self?.refresh() }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.updateFullScreen() }
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.configure() }
@@ -113,7 +119,7 @@ final class NotchPanelController {
             hot.size.width += self.model.restingLeft + self.model.restingRight
             if hot.insetBy(dx: 0, dy: -1).contains(NSEvent.mouseLocation) { self.expand() }
         }
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.refresh() }
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.updateFullScreen(); self?.refresh() }
         configure()
     }
 
@@ -133,6 +139,7 @@ final class NotchPanelController {
         notchRect = CGRect(x: left.maxX, y: screen.frame.maxY - notchHeight,
                            width: right.minX - left.maxX, height: notchHeight)
         notchScreenCG = CGDisplayBounds(id)
+        notchDisplay = id
         notchLeftX = notchScreenCG.minX + (left.maxX - screen.frame.minX)
         notchRightX = notchScreenCG.minX + (right.minX - screen.frame.minX)
         model.notchSize = notchRect.size
@@ -143,8 +150,26 @@ final class NotchPanelController {
         panel.setFrame(CGRect(x: notchRect.midX - DrawerModel.panelWidth / 2,
                               y: screen.frame.maxY - DrawerModel.maxHeight,
                               width: DrawerModel.panelWidth, height: DrawerModel.maxHeight), display: true)
+        fullScreen = false
         panel.orderFrontRegardless()
+        updateFullScreen()
         refresh()
+    }
+
+    /// Steps out of the way while the notch display shows a full-screen app, and back after.
+    private func updateFullScreen() {
+        guard let panel, let notchDisplay else { return }
+        let now = FullScreen.isActive(on: notchDisplay)
+        guard now != fullScreen else { return }
+        fullScreen = now
+        Logger(subsystem: "com.jeremyfields.Notchbar", category: "full-screen")
+            .info("\(now ? "full-screen app: hiding" : "full screen over: showing", privacy: .public)")
+        if now {
+            collapse()
+            panel.orderOut(nil)
+        } else {
+            panel.orderFrontRegardless()
+        }
     }
 
     static let followFocusKey = "moments.followFocus"
@@ -234,9 +259,8 @@ final class NotchPanelController {
             // A sticky alert is one its app is relying on Notchbar to deliver, so only muting stops it.
             else if item.alert?.sticky == true { nil }
             else if !(lastMoment[item.name].map({ now.timeIntervalSince($0) >= Self.momentSpacing }) ?? true) { "too soon after the last one" }
-            // Not over a full-screen app: a film, a presentation, a game. The panel stays out of
-            // full-screen spaces, so it isn't on the active one then.
-            else if !panel!.isOnActiveSpace { "full screen" }
+            // Not over a full-screen app: a film, a presentation, a game.
+            else if fullScreen { "full screen" }
             else if !focusIsOnNotchDisplay { "working on another display" }
             else { nil }
         guard reason == nil, let moment = model.moment(for: item) else {
@@ -258,7 +282,7 @@ final class NotchPanelController {
     }
 
     private func expand() {
-        guard let panel, model.mode == .collapsed, panel.isOnActiveSpace else { return }
+        guard let panel, model.mode == .collapsed, !fullScreen else { return }
         model.mode = .glance
         panel.ignoresMouseEvents = false
         refresh()
