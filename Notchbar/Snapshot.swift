@@ -112,7 +112,23 @@ enum Snapshot {
         resting items, newest first: \(model.restingRows.map(\.name))
         \((MenuBarLayout.trace ?? []).joined(separator: "\n"))
         """
-        try? facts.write(to: folder.appendingPathComponent("layout.txt"), atomically: true, encoding: .utf8)
+        // With the panel open, shuffle everything behind it: the cards must not move. Closed again,
+        // the new state must come through.
+        let before = model.snapshot, items = model.published
+        func plan() -> [String] { DrawerModel.cardRows(model.rows).map { $0.map { "\($0.id):\($0.span)" }.joined(separator: " ") } }
+        func all() -> [String] { model.rows.map(\.id) }
+        model.mode = .open
+        let opened = plan(), openedAll = all()
+        model.snapshot.hidden = Array(before.hidden.reversed().dropFirst())
+        model.published = Array(items.reversed().dropFirst())
+        let held = plan() == opened && all() == openedAll
+        model.mode = .collapsed
+        model.release()
+        let moved = all() != openedAll
+        model.snapshot = before
+        model.published = items
+        let steady = "layout held while open: \(held) (\(openedAll.count) items); follows once closed: \(moved)"
+        try? (facts + "\n" + steady).write(to: folder.appendingPathComponent("layout.txt"), atomically: true, encoding: .utf8)
 
         // Tall enough that a full grid is drawn without scrolling, as on a real display.
         DrawerModel.maxHeight = 940
@@ -123,7 +139,8 @@ enum Snapshot {
                 model.moment = model.published.lazy.compactMap(model.moment(for:)).first
                 if model.moment == nil { continue }
             }
-            model.mode = mode
+            model.mode = .collapsed
+            model.release()
             // The resting item as it looks when the menu bar has room for all of it.
             if name == "rest-roomy" {
                 model.snapshot.freeRightOfNotch = 400
@@ -134,6 +151,7 @@ enum Snapshot {
                 model.snapshot.freeRightOfNotch = 20
                 model.snapshot.freeLeftOfNotch = 400
             }
+            model.mode = mode
             let view = DrawerView(model: model)
                 .background(Color(red: 0.2, green: 0.29, blue: 0.37))
                 .transaction { $0.disablesAnimations = true }

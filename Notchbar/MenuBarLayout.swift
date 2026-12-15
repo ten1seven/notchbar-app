@@ -58,6 +58,11 @@ enum MenuBarLayout {
     private static var known: [pid_t: Known] = [:]
     /// A readout older than this is dropped instead of being shown as if it were live.
     private static let labelLifetime: TimeInterval = 120
+    /// When each item was last found hidden. The menu bar re-fits itself on every switch of app and
+    /// whenever an item's text changes width, so one at the edge goes in and out of hiding. It stays
+    /// listed until it has been in plain sight this long, so it doesn't come and go with each re-fit.
+    private static var lastHidden: [pid_t: Date] = [:]
+    private static let settleTime: TimeInterval = 120
     /// UserDefaults key for the last complete inventory, as [bundle identifier: bar position].
     private static let savedInventoryKey = "savedInventory"
 
@@ -174,8 +179,13 @@ enum MenuBarLayout {
             UserDefaults.standard.set(saved, forKey: savedInventoryKey)
         } else if let saved = UserDefaults.standard.dictionary(forKey: savedInventoryKey) as? [String: Double] {
             // Laptop alone: hidden items can't be enumerated, so fall back to what was last seen.
-            for app in apps where known[app.processIdentifier] == nil && app.processIdentifier != me {
+            for app in apps where app.processIdentifier != me {
                 guard let id = app.bundleIdentifier, let order = saved[id] else { continue }
+                // One already listed from its own menu bar item has no position yet: give it its old one.
+                if let entry = known[app.processIdentifier] {
+                    if entry.order == 0 { known[app.processIdentifier]?.order = CGFloat(order) }
+                    continue
+                }
                 known[app.processIdentifier] = Known(name: app.localizedName ?? "Unknown", icon: app.icon,
                                                     order: CGFloat(order))
             }
@@ -183,10 +193,15 @@ enum MenuBarLayout {
         // With a second display the inventory is complete, so anything unseen has really gone.
         known = known.filter { running[$0.key] != nil && (!foundOtherWindow || seen.contains($0.key)) }
 
+        lastHidden = lastHidden.filter { known[$0.key] != nil }
+        for pid in known.keys where !visible.contains(pid) { lastHidden[pid] = now }
+        visible = visible.filter { pid in lastHidden[pid].map { now.timeIntervalSince($0) >= settleTime } ?? true }
+
         snap.visibleBundleIds = Set(visible.compactMap { running[$0]?.bundleIdentifier })
         snap.hidden = known
             .filter { !visible.contains($0.key) }
-            .sorted { $0.value.order < $1.value.order }
+            // By name where positions tie: a dictionary's own order can change from one read to the next.
+            .sorted { ($0.value.order, $0.value.name, $0.key) < ($1.value.order, $1.value.name, $1.key) }
             .map { pid, k in
                 BarItem(appName: k.name, pid: pid, bundleId: running[pid]?.bundleIdentifier,
                         label: now.timeIntervalSince(k.labelAt) < labelLifetime ? k.label : "",

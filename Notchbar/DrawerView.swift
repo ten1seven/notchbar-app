@@ -6,7 +6,7 @@ struct DrawerRow: Identifiable {
     let id: String
     let name: String
     let icon: NSImage?
-    let text: String
+    var text: String
     let detail: String?
     /// The menu bar item to open on click. Nil for data published by something with no item.
     let item: BarItem?
@@ -67,7 +67,10 @@ struct DrawerRow: Identifiable {
     var isLive: Bool { !text.isEmpty }
     /// Grid columns the card takes, out of `DrawerModel.columns`.
     /// A short readout ("82%", "On") fits a narrow card; a sentence or buttons need a wide one.
-    var span: Int { agenda != nil || media != nil || reminders != nil || !buttons.isEmpty || text.count > 8 ? 2 : 1 }
+    /// Fixed while the panel is out, so a readout that grows doesn't push the other cards around.
+    var span: Int { heldSpan ?? naturalSpan }
+    var heldSpan: Int?
+    private var naturalSpan: Int { agenda != nil || media != nil || reminders != nil || !buttons.isEmpty || text.count > 8 ? 2 : 1 }
 }
 
 /// How far the notch has opened.
@@ -104,14 +107,19 @@ final class DrawerModel: ObservableObject {
     static let gap: CGFloat = 8
     static let cardHeight: CGFloat = 100
 
-    @Published var mode = PanelMode.collapsed
-    @Published var snapshot = LayoutSnapshot()
+    @Published var mode = PanelMode.collapsed {
+        didSet { holdIfOpen() }
+    }
+    @Published var snapshot = LayoutSnapshot() {
+        didSet { holdIfOpen() }
+    }
     @Published var published: [PublishedItem] = [] {
         didSet {
             let now = Date()
             let live = Set(published.filter(\.live).map(\.name))
             liveSince = liveSince.filter { live.contains($0.key) }
             for name in live where liveSince[name] == nil { liveSince[name] = now }
+            holdIfOpen()
         }
     }
     @Published var notchSize = CGSize(width: 185, height: 32)
@@ -138,18 +146,57 @@ final class DrawerModel: ObservableObject {
     var onActivate: (DrawerRow) -> Void = { _ in }
     var onOpenURL: (URL) -> Void = { _ in }
 
+    /// The rows as they were when the notch opened. While it is out, which items there are, their
+    /// order and their sizes stay as they were; only what each one says is kept up to date. What
+    /// has come or gone since shows the next time it opens.
+    private var held: [DrawerRow]?
+    /// Each chip's width when the strip first drew it.
+    var chipWidths: [String: CGFloat] = [:]
+
+    private func holdIfOpen() {
+        guard mode == .glance || mode == .open, held == nil else { return }
+        let rows = currentRows
+        guard !rows.isEmpty else { return }
+        held = rows.map { row in
+            var row = row
+            row.heldSpan = row.span
+            return row
+        }
+    }
+
+    /// Lets the layout follow the menu bar again, once the notch has finished closing.
+    func release() {
+        held = nil
+        chipWidths = [:]
+    }
+
+    var rows: [DrawerRow] {
+        guard let held else { return currentRows }
+        let current = Dictionary(currentRows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return held.map { old in
+            guard var row = current[old.id] else { return old }
+            row.heldSpan = old.heldSpan
+            // Gaining or losing its text would move it between the readouts and the icons.
+            if row.isLive != old.isLive { row.text = old.text }
+            return row
+        }
+    }
+
     /// Hidden items in bar order, with published data replacing the Accessibility readout where an
     /// app provides it, followed by published items that have no hidden menu bar item behind them.
-    var rows: [DrawerRow] {
+    private var currentRows: [DrawerRow] {
         let now = Date()
         var byBundle: [String: PublishedItem] = [:]
         var standalone: [PublishedItem] = []
         for p in published where p.expires.map({ $0 > now }) ?? true {
             if let b = p.bundleId { byBundle[b] = p } else { standalone.append(p) }
         }
+        // The app's bundle id where it can be, so a row keeps its identity when its item comes out
+        // of hiding and only its published data is left. Two copies of an app need telling apart.
+        var ids = Set<String>()
         var rows = snapshot.hidden.map { item in
             let p = item.bundleId.flatMap { byBundle.removeValue(forKey: $0) }
-            return Self.row(id: "item-\(item.pid)", name: item.appName, icon: item.icon,
+            return Self.row(id: item.bundleId.flatMap { ids.insert($0).inserted ? $0 : nil } ?? "item-\(item.pid)", name: item.appName, icon: item.icon,
                             text: p?.text ?? item.label, item: item, published: p)
         }
         // A publisher whose item is already visible in the bar has nothing to add here. One whose app
@@ -160,7 +207,7 @@ final class DrawerModel: ObservableObject {
             .sorted { $0.name < $1.name }
         rows += standalone.map { p in
             let app = p.bundleId.flatMap(AppInfo.lookup)
-            return Self.row(id: "published-\(p.name)", name: p.title ?? app?.name ?? p.name,
+            return Self.row(id: p.bundleId ?? "published-\(p.name)", name: p.title ?? app?.name ?? p.name,
                             icon: app?.icon, text: p.text, item: nil, published: p)
         }
         return rows
@@ -193,6 +240,8 @@ final class DrawerModel: ObservableObject {
             .sorted { since($0.element) != since($1.element) ? since($0.element) > since($1.element) : $0.offset < $1.offset }
             .prefix(2).map(\.element)
     }
+    /// Whether a published file is still asking for the spot beside the notch.
+    func isAsking(_ source: String) -> Bool { liveSince[source] != nil }
     /// How far the resting items reach on each side of the notch; zero for none. The controller
     /// treats them as part of the notch when watching for the cursor.
     var restingLeft: CGFloat = 0
@@ -454,6 +503,11 @@ struct DrawerView: View {
     @State private var restingWidths: [CGFloat] = [0, 0]
     /// What each side last held, so an item can fade out after it has lost its place.
     @State private var lastPlaced: [Bool: [Placed]] = [:]
+    /// What each side held when the notch opened: it stays there until the notch has closed.
+    @State private var heldPlaced: [Bool: [Placed]]?
+    /// The side each item was first given, by published file. It keeps that side until it stops
+    /// asking for a spot: the room changes with every switch of app, and it would hop each time.
+    @State private var homes: [String: Bool] = [:]
 
     private struct Placed {
         var row: DrawerRow
@@ -468,6 +522,18 @@ struct DrawerView: View {
     /// left changes with every switch of app. The one before it gets the other side. When that
     /// side has no room even for a glyph, it sits outside the first one, if there is room for both.
     private var resting: [Bool: [Placed]] {
+        guard let heldPlaced else { return freshResting }
+        let rows = Dictionary(model.rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return heldPlaced.mapValues { items in
+            items.map { item in
+                var item = item
+                if let row = rows[item.row.id], row.showsAtRest { item.row = row }
+                return item
+            }
+        }
+    }
+
+    private var freshResting: [Bool: [Placed]] {
         let free = [true: model.snapshot.freeLeftOfNotch ?? 0, false: model.snapshot.freeRightOfNotch ?? 0]
         var placed: [Bool: [Placed]] = [true: [], false: []]
         for (index, row) in model.restingRows.enumerated() {
@@ -476,13 +542,16 @@ struct DrawerView: View {
             // Until the left has been measured, don't settle for the glyph alone: the readout may
             // fit there, and the item would hop across a moment later.
             let widths = model.snapshot.freeLeftOfNotch == nil ? [natural] : [natural, RestingItem.compactWidth(row)]
+            let home = row.source.flatMap { homes[$0] }
+            let sides = home.map { [$0] } ?? (row.media != nil ? [true, false] : [false, true])
             // A side to itself, in either form, before sharing one.
             place: for sharing in [false, true] {
                 for width in widths {
                     let compact = width < natural
-                    // The album cover has a home side, the left, where there is nearly always room;
+                    // With no room on its own side, an item waits out of sight instead of crossing over.
+                    // The album cover starts on the left, where there is nearly always room;
                     // on the right it would hop across whenever that side gained or lost a few points.
-                    for onLeft in (row.media != nil ? [true, false] : [false, true]) where placed[onLeft]!.isEmpty != sharing {
+                    for onLeft in sides where placed[onLeft]!.isEmpty != sharing {
                         // Staying put only has to fit. Moving, or changing between readout and
                         // glyph, needs a little to spare, so an item at the edge of fitting doesn't
                         // hop back and forth as the menu bar's items change width by a point or two.
@@ -565,6 +634,10 @@ struct DrawerView: View {
         }, initial: true) { _, sides in
             model.restingLeft = earLeft
             model.restingRight = earRight
+            homes = homes.filter { model.isAsking($0.key) }
+            for (onLeft, items) in resting {
+                for source in items.compactMap(\.row.source) where homes[source] == nil { homes[source] = onLeft }
+            }
             // An item that has just left stays on record, so it can fade where it stood.
             for (onLeft, items) in resting where !items.isEmpty {
                 lastPlaced[onLeft] = items + (lastPlaced[onLeft] ?? []).dropFirst(items.count)
@@ -574,7 +647,10 @@ struct DrawerView: View {
                 "left [\(sides[0], privacy: .public)] right [\(sides[1], privacy: .public)] freeLeft \(s.freeLeftOfNotch.map { Int($0) } ?? -999) freeRight \(s.freeRightOfNotch.map { Int($0) } ?? -999) menus \(NSWorkspace.shared.menuBarOwningApplication?.localizedName ?? "?", privacy: .public) mode \(String(describing: model.mode), privacy: .public)")
         }
         .onChange(of: model.mode) { _, mode in
-            if mode != .collapsed { shownMode = mode }
+            if mode != .collapsed {
+                shownMode = mode
+                if mode != .moment, heldPlaced == nil { heldPlaced = freshResting }
+            }
             retarget()
         }
     }
@@ -603,6 +679,8 @@ struct DrawerView: View {
                 withAnimation(.spring(response: 0.42, dampingFraction: 1)) { progress = 0 }
                 guard await pause(480) else { return }
                 shownMode = .collapsed
+                heldPlaced = nil
+                model.release()
                 contentSize = .zero
                 bodySize = .zero
             } else if fromRest {
@@ -721,7 +799,12 @@ private struct GlanceStrip: View {
     private static let maxWidth = DrawerModel.panelWidth - 20
 
     private func chips(_ rows: [DrawerRow]) -> some View {
-        ForEach(rows) { row in Chip(row: row) { model.onActivate(row) } }
+        ForEach(rows) { row in
+            Chip(row: row, width: model.chipWidths[row.id]) { model.onActivate(row) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    if model.chipWidths[row.id] == nil { model.chipWidths[row.id] = width.rounded(.up) }
+                }
+        }
     }
 
     /// Opens the full panel. `count` is how many icon-only items were left out of the strip.
@@ -797,6 +880,8 @@ private struct MomentView: View {
 
 private struct Chip: View {
     let row: DrawerRow
+    /// The width it was first drawn at, which it keeps while the strip is out. Nil: as wide as it needs.
+    var width: CGFloat?
     let action: () -> Void
     @State private var hovering = false
 
@@ -809,10 +894,11 @@ private struct Chip: View {
                         .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
                         .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
             }
             .padding(.horizontal, row.isLive ? 10 : 8)
-            .frame(height: 32)
+            .frame(width: width, height: 32, alignment: .leading)
             .frame(maxWidth: 190)
             .fixedSize()
             // An icon-only item sits on a lighter pill, so a dark icon still shows against the black.
