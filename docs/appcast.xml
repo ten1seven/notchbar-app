@@ -3,6 +3,21 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.1.8</title>
+      <pubDate>Tue, 15 Dec 2026 07:14:53 -0700</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>0.1.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Items stay where they are while the strip or panel is open; only what they say updates.</li>
+          <li>Beside the notch, each item keeps its side instead of crossing over when you switch apps.</li>
+          <li>The notch hides while its display shows a full-screen app or video.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.1.8/Notchbar.zip" length="1838143" type="application/octet-stream" sparkle:edSignature="j0Gt4Tyguv9UIh8jiudj8UwCpnma1ylAUYcqrGdupIJn4MhNBlWVvUA5O3v4ayr+BN9pcbMGcRjEw/sAKDWACQ=="/>
+    </item>
+    <item>
       <title>Version 0.1.7</title>
       <pubDate>Fri, 11 Dec 2026 12:53:58 -0700</pubDate>
       <sparkle:version>8</sparkle:version>
