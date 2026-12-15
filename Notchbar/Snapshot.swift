@@ -130,6 +130,17 @@ enum Snapshot {
         let steady = "layout held while open: \(held) (\(openedAll.count) items); follows once closed: \(moved)"
         try? (facts + "\n" + steady).write(to: folder.appendingPathComponent("layout.txt"), atomically: true, encoding: .utf8)
 
+        // The settings window, at full height and as it opens on a 13-inch laptop's screen.
+        for (available, name) in [(CGFloat(5000), "settings"), (700, "settings-small")] {
+            let view = SettingsWindow.preview(available: available)
+            let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = view
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png"))
+        }
+
         // Tall enough that a full grid is drawn without scrolling, as on a real display.
         DrawerModel.maxHeight = 940
         for (mode, name) in [(PanelMode.collapsed, "rest"), (.glance, "glance"), (.open, "open"),
