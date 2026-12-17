@@ -122,6 +122,26 @@ final class DrawerModel: ObservableObject {
             holdIfOpen()
         }
     }
+    /// What was current at the last look, for `dropStale`.
+    private var currentNames: Set<String> = []
+
+    /// Takes new items, if they differ: every assignment redraws the notch.
+    func updatePublished(_ items: [PublishedItem]) {
+        if items != published { published = items }
+    }
+
+    /// Redraws when an item has expired, or its app has quit or opened, since the last look. Nothing
+    /// else announces those. Called every few seconds.
+    func dropStale() {
+        let now = Date()
+        let names = Set(published.filter { item in
+            (item.expires.map { $0 > now } ?? true)
+                && (item.bundleId.map { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty } ?? true)
+        }.map(\.name))
+        guard names != currentNames else { return }
+        currentNames = names
+        objectWillChange.send()
+    }
     @Published var notchSize = CGSize(width: 185, height: 32)
     /// What `.moment` shows.
     @Published var moment: Moment?
@@ -385,28 +405,83 @@ private struct RestingItem: View {
 }
 /// A small level meter for music that is playing. The bars move on their own: Notchbar can't hear
 /// the audio, so this shows that something is playing, not what it sounds like.
+///
+/// They can run for hours, so they are Core Animation layers: the window server moves them, and
+/// Notchbar does no work per frame.
 private struct SoundBars: View {
     let color: Color
-    private static let count = 4
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(0..<Self.count, id: \.self) { index in
-                    // Two sines at unrelated speeds per bar, so the pattern doesn't visibly repeat.
-                    let a = sin(t * (5.1 + Double(index) * 1.7) + Double(index) * 1.3)
-                    let b = sin(t * (2.3 + Double(index) * 0.9) + Double(index) * 2.1)
-                    let level = 0.25 + 0.75 * abs(a * 0.6 + b * 0.4)
-                    // A white left edge on every bar, a pixel or two of it, so a dim colour still
-                    // reads against the black.
-                    Capsule().fill(LinearGradient(colors: [.white, color], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: 2, height: 3 + 9 * level)
-                }
-            }
-            .frame(width: CGFloat(Self.count) * 4 - 2, height: 12)
+        Bars(color: color)
+            .frame(width: CGFloat(SoundBarsView.count) * 4 - 2, height: SoundBarsView.height)
+            .accessibilityHidden(true)
+    }
+
+    private struct Bars: NSViewRepresentable {
+        let color: Color
+
+        func makeNSView(context: Context) -> SoundBarsView { SoundBarsView() }
+        func updateNSView(_ view: SoundBarsView, context: Context) {
+            view.setColor(color.resolve(in: context.environment).cgColor)
         }
-        .accessibilityHidden(true)
+    }
+}
+
+private final class SoundBarsView: NSView {
+    static let count = 4
+    static let height: CGFloat = 12
+    /// Every speed in `level` is a multiple of 0.1 radians a second, so the pattern repeats
+    /// seamlessly after exactly this long.
+    private static let loop = 2 * Double.pi / 0.1
+    private static let heights: [[CGFloat]] = (0..<count).map { index in
+        let steps = Int(loop * 16)
+        return (0...steps).map { barHeight(index, at: loop * Double($0) / Double(steps)) }
+    }
+
+    /// Two sines at unrelated speeds per bar, so the pattern doesn't visibly repeat.
+    private static func barHeight(_ index: Int, at t: Double) -> CGFloat {
+        let a = sin(t * (5.1 + Double(index) * 1.7) + Double(index) * 1.3)
+        let b = sin(t * (2.3 + Double(index) * 0.9) + Double(index) * 2.1)
+        return 3 + 9 * (0.25 + 0.75 * abs(a * 0.6 + b * 0.4))
+    }
+
+    private let bars = (0..<count).map { _ in CAGradientLayer() }
+    private var color: CGColor?
+
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: CGFloat(Self.count) * 4 - 2, height: Self.height))
+        wantsLayer = true
+        // Where the pattern has got to, so a meter drawn anew picks up in step with the last.
+        let offset = CACurrentMediaTime().truncatingRemainder(dividingBy: Self.loop)
+        for (index, bar) in bars.enumerated() {
+            bar.startPoint = CGPoint(x: 0, y: 0.5)
+            bar.endPoint = CGPoint(x: 1, y: 0.5)
+            bar.cornerRadius = 1
+            bar.bounds = CGRect(x: 0, y: 0, width: 2, height: Self.barHeight(index, at: offset))
+            bar.position = CGPoint(x: CGFloat(index) * 4 + 1, y: Self.height / 2)
+            let animation = CAKeyframeAnimation(keyPath: "bounds.size.height")
+            animation.values = Self.heights[index]
+            animation.duration = Self.loop
+            animation.timeOffset = offset
+            animation.repeatCount = .infinity
+            animation.isRemovedOnCompletion = false
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24)
+            bar.add(animation, forKey: "level")
+            layer?.addSublayer(bar)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func setColor(_ color: CGColor) {
+        guard color != self.color else { return }
+        self.color = color
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        // A white left edge on every bar, a pixel or two of it, so a dim colour still reads against
+        // the black.
+        for bar in bars { bar.colors = [CGColor(gray: 1, alpha: 1), color] }
+        CATransaction.commit()
     }
 }
 

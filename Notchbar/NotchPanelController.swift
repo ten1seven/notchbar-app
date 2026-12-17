@@ -25,6 +25,8 @@ final class NotchPanelController {
     private var panel: NotchPanel?
     private var exitTimer: Timer?
     private var refreshTimer: Timer?
+    /// Runs out shortly after the last publish, to re-read the menu bar.
+    private var settleTimer: Timer?
     private var mouseMonitor: Any?
     private var refreshing = false
 
@@ -76,12 +78,12 @@ final class NotchPanelController {
         published.onChange = { [weak self] items in
             guard let self else { return }
             self.fileItems = items
-            self.model.published = self.fileItems + self.allWidgetItems
+            self.model.updatePublished(self.fileItems + self.allWidgetItems)
             self.noteAlerts(in: items, presenting: true)
-            // An app that just published has often just resized its menu bar item too. Re-read
-            // the bar now, and again once it has settled.
-            self.refresh()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.refresh() }
+            // An app that just published has often just resized its menu bar item too. Re-read the
+            // bar once it has settled; several publishing together share one read.
+            self.settleTimer?.invalidate()
+            self.settleTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in self?.refresh() }
         }
         fileItems = published.load()
         model.published = fileItems
@@ -119,7 +121,12 @@ final class NotchPanelController {
             hot.size.width += self.model.restingLeft + self.model.restingRight
             if hot.insetBy(dx: 0, dy: -1).contains(NSEvent.mouseLocation) { self.expand() }
         }
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.updateFullScreen(); self?.refresh() }
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            self?.updateFullScreen()
+            self?.model.dropStale()
+            self?.refresh()
+        }
+        refreshTimer?.tolerance = 1
         configure()
     }
 
@@ -232,7 +239,7 @@ final class NotchPanelController {
 
     private func widget(_ name: String, published items: [PublishedItem]) {
         widgetItems[name] = items
-        model.published = fileItems + allWidgetItems
+        model.updatePublished(fileItems + allWidgetItems)
         noteAlerts(in: items, presenting: true)
     }
 
@@ -338,7 +345,8 @@ final class NotchPanelController {
             let snapshot = MenuBarLayout.read(notchScreen: screen, notchLeftX: leftX, notchRightX: rightX)
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.model.snapshot = snapshot
+                // Every assignment redraws the notch, so only a real change is passed on.
+                if self.model.snapshot != snapshot { self.model.snapshot = snapshot }
                 self.refreshing = false
             }
         }

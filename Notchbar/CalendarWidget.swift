@@ -3,7 +3,7 @@ import EventKit
 
 /// One calendar event, reduced to what the widget shows. Separate from EKEvent so the readout can
 /// be worked out, and drawn in a snapshot, without a calendar.
-struct CalendarEvent: Identifiable {
+struct CalendarEvent: Identifiable, Equatable {
     let id: String
     let title: String
     let start: Date

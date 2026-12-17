@@ -4,7 +4,7 @@ import os
 
 /// One reminder, reduced to what the widget shows. Separate from EKReminder so the readout can be
 /// worked out, and drawn in a snapshot, without Reminders.
-struct ReminderEntry: Identifiable {
+struct ReminderEntry: Identifiable, Equatable {
     let id: String
     let title: String
     var due: Date?

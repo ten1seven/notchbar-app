@@ -2,7 +2,7 @@ import AppKit
 import os
 
 /// What the Now Playing card draws beyond a plain readout: the cover, and where the track has got to.
-struct MediaInfo {
+struct MediaInfo: Equatable {
     var title: String
     var artist: String?
     var album: String?

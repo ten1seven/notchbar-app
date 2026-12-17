@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 /// One app's menu bar item that is hidden on the notch display.
-struct BarItem: Identifiable {
+struct BarItem: Identifiable, Equatable {
     var id: pid_t { pid }
     let appName: String
     let pid: pid_t
@@ -15,7 +15,7 @@ struct BarItem: Identifiable {
     let frame: CGRect?
 }
 
-struct LayoutSnapshot {
+struct LayoutSnapshot: Equatable {
     var trusted = true
     /// Items not visibly placed on the notch display, in bar order (left to right = least to most important).
     var hidden: [BarItem] = []
@@ -63,6 +63,16 @@ enum MenuBarLayout {
     /// listed until it has been in plain sight this long, so it doesn't come and go with each re-fit.
     private static var lastHidden: [pid_t: Date] = [:]
     private static let settleTime: TimeInterval = 120
+    /// Apps found to have menu bar items of their own. Most running apps have none, and asking every
+    /// one of them is most of what a read costs, so between full passes only these are asked.
+    private static var owners = Set<pid_t>()
+    /// When each running app was first seen. A new one is asked on every read until it has had time
+    /// to put its item up.
+    private static var firstSeen: [pid_t: Date] = [:]
+    private static let launchGrace: TimeInterval = 30
+    private static var lastFullPass = Date.distantPast
+    /// How often every app is asked, for one that adds an item long after it launched.
+    private static let fullPassEvery: TimeInterval = 60
     /// UserDefaults key for the last complete inventory, as [bundle identifier: bar position].
     private static let savedInventoryKey = "savedInventory"
 
@@ -143,11 +153,20 @@ enum MenuBarLayout {
 
         // Pass 2: each app's own items. Frames here are on the active display, and titles are live.
         let now = Date()
+        let pids = Set(apps.map(\.processIdentifier))
+        owners.formIntersection(pids)
+        firstSeen = firstSeen.filter { pids.contains($0.key) }
+        for pid in pids where firstSeen[pid] == nil { firstSeen[pid] = now }
+        let full = now.timeIntervalSince(lastFullPass) >= fullPassEvery
+        if full { lastFullPass = now }
         for app in apps where app.processIdentifier != agentPid && app.processIdentifier != me {
             let pid = app.processIdentifier
+            guard full || owners.contains(pid) || seen.contains(pid) || known[pid] != nil
+                    || now.timeIntervalSince(firstSeen[pid] ?? now) < launchGrace else { continue }
             let el = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(el, 0.5)
             guard let bar = AX.attr(el, "AXExtrasMenuBar") else { continue }
+            owners.insert(pid)
             for item in AX.children(bar as! AXUIElement) {
                 seen.insert(pid)
                 let title = AX.string(item, kAXTitleAttribute)

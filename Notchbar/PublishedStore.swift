@@ -3,7 +3,7 @@ import AppKit
 import CoreServices
 
 /// Data an app or script has published for the notch panel. See PUBLISHING.md for the file format.
-struct PublishedItem {
+struct PublishedItem: Equatable {
     /// File name without extension; identifies the publisher.
     let name: String
     let bundleId: String?
@@ -40,14 +40,14 @@ struct PublishedItem {
 }
 
 /// A readout Notchbar keeps current itself, so a publisher needn't rewrite its file every second.
-enum Clock {
+enum Clock: Equatable {
     /// `duration`, when given, is the whole countdown's length, for a progress bar.
     case countdown(to: Date, duration: TimeInterval?)
     case elapsed(since: Date)
 }
 
 /// A publisher's own mark: the one it shows in the menu bar, usually.
-enum Glyph {
+enum Glyph: Equatable {
     /// An SF Symbol name.
     case symbol(String)
     /// A template image: only its alpha is used, and it is drawn in the item's tint.
@@ -59,7 +59,7 @@ enum Glyph {
 }
 
 /// A moment: one line, and up to two buttons, that Notchbar opens by itself to show.
-struct PublishedAlert {
+struct PublishedAlert: Equatable {
     /// Names this occurrence. Notchbar shows each id once, however often the file is rewritten.
     let id: String
     let text: String
@@ -70,7 +70,7 @@ struct PublishedAlert {
     let sticky: Bool
 }
 
-struct PublishedButton: Identifiable {
+struct PublishedButton: Identifiable, Equatable {
     var id: String { title }
     let title: String
     /// Nil on a moment's button that only closes it.
@@ -90,6 +90,9 @@ final class PublishedStore {
     /// Why a file was ignored, for whoever is writing a publisher. Shows in Console under "published".
     private static let log = Logger(subsystem: "com.jeremyfields.Notchbar", category: "published")
     private var stream: FSEventStreamRef?
+    /// Decoded icons by their base64 text. Reusing the image saves decoding it on every load, and
+    /// lets an unchanged item compare equal to the one before it.
+    private var icons: [String: NSImage] = [:]
 
     private struct File: Decodable {
         let bundleId: String?
@@ -154,19 +157,21 @@ final class PublishedStore {
 
     /// `symbol` if it names a real SF Symbol, else `icon` if it is a small base64 image. Anything
     /// else gives nil, and the app's own icon is used.
-    private static func glyph(symbol: String?, icon: String?, file: String) -> Glyph? {
+    private func glyph(symbol: String?, icon: String?, file: String) -> Glyph? {
         if let symbol {
             if NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil { return .symbol(symbol) }
-            log.warning("\(file, privacy: .public): no SF Symbol named \(symbol, privacy: .public)")
+            Self.log.warning("\(file, privacy: .public): no SF Symbol named \(symbol, privacy: .public)")
         }
         guard let icon else { return nil }
+        if let image = icons[icon] { return .image(image) }
         // A menu bar glyph is a few hundred bytes. The cap keeps photos out.
         guard let data = Data(base64Encoded: icon), data.count <= 16 * 1024, let image = NSImage(data: data),
               image.size.width > 0, image.size.height > 0 else {
-            log.warning("\(file, privacy: .public): icon isn't a base64 image of 16 KB or less, ignored")
+            Self.log.warning("\(file, privacy: .public): icon isn't a base64 image of 16 KB or less, ignored")
             return nil
         }
         image.isTemplate = true
+        icons[icon] = image
         return .image(image)
     }
 
@@ -200,6 +205,14 @@ final class PublishedStore {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         let urls = (try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys)) ?? []
         var items: [PublishedItem] = []
+        // Keep only the icons still in use, so one that changes often doesn't pile up.
+        defer {
+            let used = Set(items.compactMap { item -> ObjectIdentifier? in
+                if case .image(let image) = item.glyph { return ObjectIdentifier(image) }
+                return nil
+            })
+            icons = icons.filter { used.contains(ObjectIdentifier($0.value)) }
+        }
         for url in urls.filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             let values = try? url.resourceValues(forKeys: Set(keys))
             // These are one-line status files; anything large is a mistake.
@@ -217,7 +230,7 @@ final class PublishedStore {
                                            buttons: (file.actions ?? []).prefix(2).compactMap { button in
                                                Self.actionURL(button.url).map { PublishedButton(title: button.title, url: $0) }
                                            },
-                                           glyph: Self.glyph(symbol: file.symbol, icon: file.icon,
+                                           glyph: self.glyph(symbol: file.symbol, icon: file.icon,
                                                              file: url.lastPathComponent),
                                            live: file.live?.on ?? false,
                                            liveText: file.live?.text,
