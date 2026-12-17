@@ -41,14 +41,14 @@ enum PetMood: String, CaseIterable {
 }
 
 /// What the pet does while it works. The raw values are the `kind`s a publisher can give.
-enum PetTool: String, CaseIterable { case write, read, run, build, deploy, timer, track }
+enum PetTool: String, CaseIterable { case write, read, run, build, deploy, timer }
 
 /// What sort of news the pet has. The raw values are the `kind`s a publisher can give.
 enum PetNews: String, CaseIterable { case plain, message, alarm, power, snow }
 
 /// What can go on in the background. The raw values are the `kind`s a publisher can give.
 enum PetAmbience: String {
-    /// Your time is being tracked: Ohm works alongside you.
+    /// Your time is being tracked: a stopwatch runs beside Ohm.
     case track
     /// The Mac is being kept awake: Ohm has a coffee, and stays up too.
     case coffee
@@ -67,6 +67,7 @@ struct PetScene: Equatable {
     var tool: PetTool?
     var news: PetNews?
     var coffee = false
+    var tracking = false
 
     static let all: [PetScene] = [
         .init(label: "Idle", mood: .idle),
@@ -76,7 +77,6 @@ struct PetScene: Equatable {
         .init(label: "Building", mood: .working, tool: .build),
         .init(label: "Deploying", mood: .working, tool: .deploy),
         .init(label: "Timing", mood: .working, tool: .timer),
-        .init(label: "Tracking Time", mood: .working, tool: .track),
         .init(label: "Working with Helpers", mood: .helpers),
         .init(label: "Something Needs You", mood: .asking),
         .init(label: "Finished", mood: .celebrating),
@@ -89,6 +89,7 @@ struct PetScene: Equatable {
         .init(label: "Limit Reached", mood: .spent),
         .init(label: "Dancing", mood: .dancing),
         .init(label: "Having a Coffee", mood: .idle, coffee: true),
+        .init(label: "Tracking Time", mood: .idle, tracking: true),
         .init(label: "Asleep", mood: .asleep),
     ]
 }
@@ -127,6 +128,7 @@ final class PetBrain {
     private(set) var news = PetNews.plain
     private(set) var music = false
     private(set) var coffee = false
+    private(set) var tracking = false
     private(set) var bigCelebration = false
     /// What a click should open: the thing waiting, or the one that just ended or arrived.
     private(set) var focusURL: URL?
@@ -156,8 +158,7 @@ final class PetBrain {
     var shownTool: PetTool { preview?.tool ?? tool }
     var shownNews: PetNews { preview?.news ?? news }
     var shownCoffee: Bool { preview?.coffee ?? coffee }
-    /// Nothing that should keep Ohm in one place.
-    var strolls: Bool { shownMood == .idle || (shownMood == .working && shownTool == .track) }
+    var shownTracking: Bool { preview?.tracking ?? tracking }
     var shownHelpers: Int { preview?.mood == .helpers ? max(3, helperCount) : helperCount }
 
     /// What is under way or waiting, for the menu.
@@ -229,9 +230,10 @@ final class PetBrain {
         let busy = activities.filter { $0.state == .working }
         let waiting = activities.first { $0.state == .waiting }
         let ambient = activities.filter { $0.state == .ambient }
-        let tracking = ambient.contains { $0.kind == PetAmbience.track.rawValue }
+        let isTracking = ambient.contains { $0.kind == PetAmbience.track.rawValue }
         let hasCoffee = ambient.contains { $0.kind == PetAmbience.coffee.rawValue }
         if coffee != hasCoffee { coffee = hasCoffee }
+        if tracking != isTracking { tracking = isTracking }
         let helpers = busy.reduce(0) { $0 + $1.helpers }
         if busyCount != busy.count { busyCount = busy.count }
         if helperCount != helpers { helperCount = helpers }
@@ -240,8 +242,6 @@ final class PetBrain {
         if let latest {
             let next = tool(for: latest)
             if next != tool { tool = next }
-        } else if tracking, tool != .track {
-            tool = .track
         }
 
         if awake || !ambient.isEmpty { lastActive = now }
@@ -255,7 +255,6 @@ final class PetBrain {
         else if helpers > 0 { next = .helpers }
         else if !busy.isEmpty { next = .working }
         else if activities.contains(where: { $0.state == .blocked }) { next = .spent }
-        else if tracking { next = .working }
         else if music { next = .dancing }
         else if now.timeIntervalSince(lastActive) >= Self.sleepAfter { next = .asleep }
         else { next = .idle }

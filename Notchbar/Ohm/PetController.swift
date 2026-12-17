@@ -166,7 +166,7 @@ final class PetController: NSObject {
             panel?.orderFrontRegardless()
         }
         guard hiddenUntil == nil, !motion.reduced, !motion.saving, !dragging, walk == nil,
-              brain.strolls, Date() >= nextWalk else { return }
+              brain.shownMood == .idle, Date() >= nextWalk else { return }
         startWalk()
     }
 
@@ -188,7 +188,7 @@ final class PetController: NSObject {
                 guard let self, let panel = self.panel else { return }
                 var origin = panel.frame.origin
                 let left = target - origin.x
-                guard abs(left) > 1.2, self.brain.strolls else { return self.stopWalk() }
+                guard abs(left) > 1.2, self.brain.shownMood == .idle else { return self.stopWalk() }
                 origin.x += left > 0 ? 1.1 : -1.1
                 panel.setFrameOrigin(origin)
             }

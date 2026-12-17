@@ -13,6 +13,8 @@ struct OhmPose {
     var music = false
     /// A cup in hand, while it has a hand free.
     var coffee = false
+    /// A stopwatch beside it.
+    var tracking = false
     var big = false
     /// -1 or 1 while walking, 0 standing.
     var walking = 0
@@ -128,14 +130,19 @@ enum Ohm {
     static func image(_ pose: OhmPose, frame: Int) -> CGImage? { sprite(pose, frame: frame).image() }
 
     private static func sprite(_ pose: OhmPose, frame: Int) -> Sprite {
+        var art = acted(pose, frame: frame)
+        // After any shake or sway, which it takes no part in. Helpers stand in its place.
+        if pose.tracking, pose.walking == 0, pose.mood != .helpers { stopwatch(&art, frame: frame) }
+        return art
+    }
+
+    private static func acted(_ pose: OhmPose, frame: Int) -> Sprite {
         let blink = frame % 34 == 0
         let poked = pose.sincePoke < 0.7
         let hop = pose.sincePoke < 0.5 ? Int((5 * sin(pose.sincePoke / 0.5 * .pi)).rounded()) : 0
         // More going on, quicker blinking.
         let beat = pose.sessions >= 3 ? 1 : pose.sessions == 2 ? 2 : 3
-        // Tracked time goes on all day, so it's calmer.
-        let tracking = pose.mood == .working && pose.tool == .track
-        let pulse = (frame / (tracking ? 8 : beat)) % 2 == 1
+        let pulse = (frame / beat) % 2 == 1
         var art = Sprite()
 
         if pose.walking != 0 {
@@ -143,6 +150,7 @@ enum Ohm {
             radio(&art, dy: -step, leftArm: step, rightArm: 1 - step, feet: step == 0 ? (1, 0) : (0, 1))
             face(&art, blink ? .shut : .open, dy: -step, look: pose.walking)
             if pose.coffee { cup(&art, dy: -step, frame: frame) }
+            if pose.tracking { stopwatch(&art, frame: frame, carried: true, dy: -step) }
             return art
         }
         switch pose.mood {
@@ -154,11 +162,11 @@ enum Ohm {
             face(&art, poked ? .joy : sip || blink ? .shut : .open, dy: -hop, look: sip ? 0 : glance)
             if pose.coffee { cup(&art, dy: -hop, frame: frame, sip: sip) }
         case .working, .helpers:
-            radio(&art, dy: -hop, tip: pulse ? red : gold, leftArm: pulse ? -1 : 0, rightArm: pulse ? 0 : -1, lights: tracking ? 0 : max(pose.sessions, 1))
+            radio(&art, dy: -hop, tip: pulse ? red : gold, leftArm: pulse ? -1 : 0, rightArm: pulse ? 0 : -1, lights: max(pose.sessions, 1))
             face(&art, poked ? .joy : blink ? .shut : .working, dy: -hop)
             if !poked { readout(&art, tool: pose.tool, dy: -hop, frame: frame) }
             if pose.music { headphones(&art, dy: -hop) }
-            if pulse, !tracking { waves(&art, dy: -hop) }
+            if pulse { waves(&art, dy: -hop) }
             // Helpers stand where these would go.
             if pose.mood == .working {
                 if pose.tool == .deploy { rocket(&art, frame: frame) }
@@ -333,15 +341,6 @@ enum Ohm {
             art.rect(13, 22 + dy, 14, 2, faint)
             art.rect(13, 22 + dy, max(left, 1), 2, gold)
             for tick in 0..<4 { art[13 + tick * 4 + (tick == 3 ? 1 : 0), 25 + dy] = mint }
-        case .track:
-            // A clock, its hand going round once every eight seconds.
-            let x = 20, y = 23 + dy
-            for (dx, width) in [(-3, 3), (-2, 5), (-1, 7), (0, 7), (1, 7), (2, 5), (3, 3)] { art.rect(x - width / 2, y + dx, width, 1, mint) }
-            for (dx, width) in [(-2, 3), (-1, 5), (0, 5), (1, 5), (2, 3)] { art.rect(x - width / 2, y + dx, width, 1, darkGlass) }
-            let hand = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)][(frame / 8) % 8]
-            art[x, y] = gold
-            art[x + hand.0, y + hand.1] = gold
-            if hand.0 == 0 || hand.1 == 0 { art[x + hand.0 * 2, y + hand.1 * 2] = gold }
         }
     }
 
@@ -444,6 +443,26 @@ enum Ohm {
         for row in fallen..<4 { art.rect(x + (9 - widths[row]) / 2, y + 1 + row, widths[row], 1, pink) }
         for row in 0..<fallen { art.rect(x + (9 - widths[row]) / 2, y + 9 - row, widths[row], 1, pink) }
         art[x + 4, y + 5 + t % 4] = pink
+    }
+
+    /// Stands on the ground to Ohm's left, the hand going round once every eight seconds. Ohm carries it
+    /// on a walk.
+    private static func stopwatch(_ art: inout Sprite, frame: Int, carried: Bool = false, dy: Int = 0) {
+        let x = -3, y = carried ? 24 + dy : 31
+        if carried { part(&art) { $0.rect(2, y - 1, 5, 3, steel) } }
+        part(&art) {
+            $0.rect(x - 1, y - 7, 3, 1, red)
+            $0.rect(x, y - 6, 1, 1, gold)
+            $0.rect(x - 1, y - 5, 3, 1, gold)
+            for (row, width) in [(-4, 5), (-3, 7), (-2, 9), (-1, 9), (0, 9), (1, 9), (2, 9), (3, 7), (4, 5)] { $0.rect(x - width / 2, y + row, width, 1, gold) }
+        }
+        for (row, width) in [(-3, 5), (-2, 7), (-1, 7), (0, 7), (1, 7), (2, 7), (3, 5)] { art.rect(x - width / 2, y + row, width, 1, snow) }
+        // A mark at each quarter.
+        art.dots(sleepy, [(x, y - 3), (x + 3, y), (x, y + 3), (x - 3, y)])
+        let hand = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)][(frame / 8) % 8]
+        art[x, y] = ink
+        art[x + hand.0, y + hand.1] = ink
+        art[x + hand.0 * 2, y + hand.1 * 2] = red
     }
 
     private static func puffs(_ art: inout Sprite, frame: Int) {
@@ -612,15 +631,12 @@ class OhmView: NSView {
     private var interval: TimeInterval? {
         if motion.reduced { return nil }
         let calm = brain.shownMood == .asleep || brain.shownMood == .spent || motion.saving
-        if calm { return 0.5 }
-        // All day long, so cheaper: half the frames.
-        if brain.shownMood == .working, brain.shownTool == .track { return 2 / Ohm.framesPerSecond }
-        return 1 / Ohm.framesPerSecond
+        return calm ? 0.5 : 1 / Ohm.framesPerSecond
     }
 
     private func pose(at now: Date) -> OhmPose {
         OhmPose(mood: brain.shownMood, helpers: brain.shownHelpers, sessions: brain.busyCount, tool: brain.shownTool,
-                news: brain.shownNews, music: brain.music, coffee: brain.shownCoffee,
+                news: brain.shownNews, music: brain.music, coffee: brain.shownCoffee, tracking: brain.shownTracking,
                 big: brain.bigCelebration, walking: Int(motion.walking),
                 sincePoke: motion.reduced ? 99 : now.timeIntervalSince(motion.poked),
                 age: motion.reduced ? 0.6 : now.timeIntervalSince(brain.moodSince))

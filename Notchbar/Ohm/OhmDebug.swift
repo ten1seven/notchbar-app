@@ -30,7 +30,7 @@ enum OhmDebug {
     private static func snapshot(to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func pose(_ scene: PetScene) -> OhmPose {
-            OhmPose(mood: scene.mood, helpers: 4, tool: scene.tool ?? .write, news: scene.news ?? .plain, coffee: scene.coffee, age: 1.2)
+            OhmPose(mood: scene.mood, helpers: 4, tool: scene.tool ?? .write, news: scene.news ?? .plain, coffee: scene.coffee, tracking: scene.tracking, age: 1.2)
         }
         // Everything, at a few moments, on light and dark.
         let frames = [3, 9, 14]

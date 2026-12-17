@@ -144,7 +144,7 @@ It changes nothing in the notch, so use it alongside `live` and `alert`, not ins
 | `succeeded` | Celebrates, longer if it was seen working for five minutes. Work seen to take under 20 seconds passes without a fuss. A `goal` is always a big one. | `goal` |
 | `failed` | Smokes for a few seconds. | |
 | `blocked` | Shows a flat battery while nothing is working: a limit is used up. | |
-| `ambient` | Goes on in the background: it gives way to everything else and lights no grille bar. With `track`, Ohm works alongside you. With `coffee`, it holds a cup and stays up. | `track`, `coffee` |
+| `ambient` | Goes on in the background: it gives way to everything else and lights no grille bar. With `track`, a stopwatch runs beside Ohm. With `coffee`, it holds a mug. Either keeps it from falling asleep. | `track`, `coffee` |
 | `news` | Holds up what arrived for a few seconds. | `plain` (the default), `message`, `alarm`, `power`, `snow` |
 
 - `succeeded`, `failed` and `news` are acted out once per id, so leave the entry in the file for a
