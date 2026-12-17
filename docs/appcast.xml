@@ -3,6 +3,20 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.2</title>
+      <pubDate>Thu, 17 Dec 2026 14:25:16 -0700</pubDate>
+      <sparkle:version>13</sparkle:version>
+      <sparkle:shortVersionString>0.2.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>While Yield tracks your time, a stopwatch runs on the ground beside Ohm. It used to be a clock on Ohm's screen, in place of its face.</li>
+          <li>Ohm walks and dances while your timer runs, and the stopwatch stays out while it's busy with other things.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.2/Notchbar.zip" length="1876039" type="application/octet-stream" sparkle:edSignature="m9v2zsj5XjSUbCfOIC1QFwmr/jT3p81qVmIjtVfrT74uWfREQdUVxdn0ElkuKwUg7SeszDLGpb97U5oaDP9EAg=="/>
+    </item>
+    <item>
       <title>Version 0.2.1</title>
       <pubDate>Thu, 17 Dec 2026 14:00:25 -0700</pubDate>
       <sparkle:version>12</sparkle:version>
