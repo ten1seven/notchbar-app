@@ -3,6 +3,20 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.1.9</title>
+      <pubDate>Thu, 17 Dec 2026 12:30:16 -0700</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>0.1.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Uses less of the processor, both at rest and while music plays.</li>
+          <li>The settings window fits smaller screens: it scrolls, and can be resized in height.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.1.9/Notchbar.zip" length="1743942" type="application/octet-stream" sparkle:edSignature="En28mc+s54mezEIYK/ZU4dQmEAbtoZEkZD14W7wbbu9ychVLecZl+sdwXqc6j5r2MsjQ6DgVNFv71Rtaae8mBA=="/>
+    </item>
+    <item>
       <title>Version 0.1.8</title>
       <pubDate>Tue, 15 Dec 2026 07:14:53 -0700</pubDate>
       <sparkle:version>9</sparkle:version>
