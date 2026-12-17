@@ -3,6 +3,21 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.1</title>
+      <pubDate>Thu, 17 Dec 2026 14:00:25 -0700</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Ohm works alongside you while Yield tracks your time, with a clock on its screen, and throws a party when the day's hours are in.</li>
+          <li>While Awake keeps your Mac up, Ohm has a coffee and stays up too.</li>
+          <li>For publishers: a new ambient activity state for things that go on for hours in the background.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.1/Notchbar.zip" length="1873919" type="application/octet-stream" sparkle:edSignature="neGJOJ0PlyM0Ft78bBXePIF3zqQ1x2BbB4ohZIQ6otPYbykadiWCV7zZFgRtjUPR8EfgBYOLkh+g3njJFz5BAA=="/>
+    </item>
+    <item>
       <title>Version 0.2.0</title>
       <pubDate>Thu, 17 Dec 2026 13:23:06 -0700</pubDate>
       <sparkle:version>11</sparkle:version>
