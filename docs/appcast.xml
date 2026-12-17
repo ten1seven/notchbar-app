@@ -3,6 +3,21 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.0</title>
+      <pubDate>Thu, 17 Dec 2026 13:23:06 -0700</pubDate>
+      <sparkle:version>11</sparkle:version>
+      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Ohm, a little pixel-art radio that lives on your desktop and acts out what your apps are up to: builds, deploys, timers, messages, music and more. Turn it on in Settings.</li>
+          <li>If you had Ohm in Claude Usage, it moves here and keeps its spot and zone.</li>
+          <li>Apps can tell Ohm what they're doing with a new optional activity field. Claude Usage 1.4.0 does; for other apps Ohm goes by their alerts and countdowns.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.0/Notchbar.zip" length="1870729" type="application/octet-stream" sparkle:edSignature="KnuQxAjdx02hY1cv1ctANdqjBoS0mjqd9mH2vaYKazDYygK+HGYBusA5nZUSjrYCQ1Ff5X/N8b9MT0cDd02zCA=="/>
+    </item>
+    <item>
       <title>Version 0.1.9</title>
       <pubDate>Thu, 17 Dec 2026 12:30:16 -0700</pubDate>
       <sparkle:version>10</sparkle:version>
