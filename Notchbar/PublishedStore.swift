@@ -37,6 +37,35 @@ struct PublishedItem: Equatable {
     var media: MediaInfo? = nil
     /// What is due, from the Reminders widget. Its card is drawn as a checklist.
     var reminders: [ReminderEntry]? = nil
+    /// What the publisher is up to, for Ohm. Not drawn in the notch.
+    var activity: [PublishedActivity] = []
+}
+
+/// One thing a publisher is doing, or has just done. Ohm, the desktop pet, acts these out.
+struct PublishedActivity: Equatable {
+    enum State: String {
+        /// Under way.
+        case working
+        /// Stopped until the user does something.
+        case waiting
+        /// Ended well, or badly. Each is acted out once per id, however long it stays in the file.
+        case succeeded, failed
+        /// Can't go on for now: a limit is used up.
+        case blocked
+        /// Something arrived. Acted out once per id.
+        case news
+    }
+
+    /// Names this piece of work. It keeps its id from `working` to `succeeded` or `failed`.
+    let id: String
+    let state: State
+    /// What sort of work or news, as one of Ohm's props. See `PetTool` and `PetNews`.
+    let kind: String?
+    let title: String?
+    /// How many others are pitching in.
+    let helpers: Int
+    /// Opened by a click on Ohm while it is acting this out.
+    let url: URL?
 }
 
 /// A readout Notchbar keeps current itself, so a publisher needn't rewrite its file every second.
@@ -110,7 +139,17 @@ final class PublishedStore {
         let duration: Double?
         let actions: [Button]?
         let alert: Alert?
+        let activity: [Activity]?
         let ttl: Double?
+
+        struct Activity: Decodable {
+            let id: String
+            let state: String
+            let kind: String?
+            let title: String?
+            let helpers: Int?
+            let url: String?
+        }
 
         /// `true`, or an object saying what the spot beside the notch should read.
         struct Live: Decodable {
@@ -250,7 +289,13 @@ final class PublishedStore {
                                                    },
                                                    sticky: alert.sticky ?? false)
                                            },
-                                           expires: file.ttl.map { modified.addingTimeInterval($0) }))
+                                           expires: file.ttl.map { modified.addingTimeInterval($0) },
+                                           activity: (file.activity ?? []).prefix(50).compactMap { entry in
+                                               // A state from a newer version of the format is skipped, not an error.
+                                               guard !entry.id.isEmpty, let state = PublishedActivity.State(rawValue: entry.state) else { return nil }
+                                               return PublishedActivity(id: entry.id, state: state, kind: entry.kind, title: entry.title,
+                                                                        helpers: max(entry.helpers ?? 0, 0), url: Self.actionURL(entry.url))
+                                           }))
             } catch {
                 Self.log.warning("\(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }

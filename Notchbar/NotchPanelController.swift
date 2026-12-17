@@ -79,6 +79,7 @@ final class NotchPanelController {
             guard let self else { return }
             self.fileItems = items
             self.model.updatePublished(self.fileItems + self.allWidgetItems)
+            self.tellOhm()
             self.noteAlerts(in: items, presenting: true)
             // An app that just published has often just resized its menu bar item too. Re-read the
             // bar once it has settled; several publishing together share one read.
@@ -101,6 +102,9 @@ final class NotchPanelController {
             BatteryWidget.shared.start()
             MessagesWidget.shared.onChange = { [weak self] items in self?.widget(MessagesWidget.name, published: items) }
             MessagesWidget.shared.start()
+            // Last, so what is already published by now is old news to it.
+            tellOhm()
+            PetController.shared.setVisible(PetSettings.shared.isOn)
         }
         // The space beside the notch depends on the front app's menus.
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -234,12 +238,18 @@ final class NotchPanelController {
         return panel
     }
 
+    /// Ohm lives on the desktop rather than in the notch, and needs neither a panel nor a notch.
+    private func tellOhm() {
+        MainActor.assumeIsolated { PetController.shared.follow(fileItems + allWidgetItems, muted: model.mutedAlerts) }
+    }
+
     /// Records each alert's id, and presents the ones not seen before.
     private var allWidgetItems: [PublishedItem] { widgetItems.keys.sorted().flatMap { widgetItems[$0] ?? [] } }
 
     private func widget(_ name: String, published items: [PublishedItem]) {
         widgetItems[name] = items
         model.updatePublished(fileItems + allWidgetItems)
+        tellOhm()
         noteAlerts(in: items, presenting: true)
     }
 

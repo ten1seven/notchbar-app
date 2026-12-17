@@ -27,6 +27,18 @@ Widgets are made inside Notchbar and behave like published items. Each is off un
 - **Battery**: the charge with a bar, and how long is left or how long until full. A moment when power is connected, and when the charge falls to 20% and to 10% on battery. Needs no permission.
 - **Now Playing**: the track in Music or Spotify, with its cover, artist and album, how far through it is, and previous, play/pause and next on its card. While it plays, the cover sits beside the notch. What is playing comes from the broadcast each player posts when a track or its play state changes, which needs no permission. The cover and position come from asking the player itself with Automation, which macOS prompts for once per player; refused, the widget shows the track without them. Music's cover never leaves the Mac; Spotify gives a link, which Notchbar downloads from Spotify's image server. The controls press the keyboard's media keys, using the Accessibility access Notchbar already has. macOS keeps its system-wide "now playing" information from apps like this one, so other players and browser tabs aren't covered. The card, its progress bar and the sound bars take the cover's own colour.
 
+## Ohm
+
+Ohm is a pixel-art pocket radio that floats above your windows and acts out what your apps are up to. It's off until switched on in Settings, and works on any display, with or without a notch.
+
+- **At work**: its antenna blinks, its grille lights a bar for each thing under way (up to four), and its screen and props show what kind: typing, a scanning beam, a prompt with level bars, a wall of bricks for a build, a rocket for a deploy, an hourglass for a timer. Tiny radios join in for a Claude Code session's subagents.
+- **When something happens**: it waves with a "?" when something needs you, celebrates when work finishes, smokes when it fails, and holds up a message, an alarm clock or a bolt when one arrives. Fresh snow gets a beanie.
+- **In between**: it dances in headphones while the Now Playing widget has music on, shows a flat battery when a limit is used up, goes for short walks, and sleeps after ten quiet minutes.
+
+It needs no care. Drag it anywhere, and click it to open whatever it's reacting to. Right-click to choose which apps it reacts to, preview everything it does, or hide it for an hour. Its walks stay on the display you put it on; a zone (Settings, or right-click, then drag a box) keeps it to one part of one. It stays still with Reduce Motion on.
+
+Ohm listens to the same files as the notch. Claude Usage, GitHub Status, Vercel Status and Nordic Conditions publish an `activity` list that says what they're doing; for other apps Ohm goes by their alerts and countdowns. It started out in Claude Usage, and keeps the spot and zone it had there.
+
 ## Publishing to it
 
 An app or script writes a small JSON file into `~/Library/Application Support/Notchbar/items/` and rewrites it when something changes. There is no SDK. [PUBLISHING.md](PUBLISHING.md) has the format and the rules, including the one that keeps a publisher from leaving anything behind on a Mac without Notchbar.
@@ -63,6 +75,8 @@ Run the app with `--snapshot <folder>` to render each state to PNG files and wri
 ```bash
 open -n -W build/Build/Products/Debug/Notchbar.app --args --snapshot /tmp/notchbar-snap
 ```
+
+`--ohm-snapshot <folder>` draws everything Ohm does, and the website's sprite sheet (`ohm.png`, which goes in `docs/img/`). `--ohm` runs Ohm without the notch, next to an installed copy; `--items <folder>` works with it too.
 
 Placement decisions for the items beside the notch are logged:
 
@@ -101,6 +115,13 @@ Notchbar/
   Updater.swift               Sparkle: the daily check, and offering an update it found
   CalendarWidget.swift        The built-in Calendar widget
   NowPlayingWidget.swift      The built-in Now Playing widget, and its media keys
+  Ohm/                        The desktop pet
+    PetFeed.swift             Reads published items as things for Ohm to act out, and its settings
+    PetBrain.swift            Turns those into one mood at a time
+    PetController.swift       Its window, walks, clicks and menu
+    PetZone.swift             Keeping it to part of a display
+    OhmView.swift             The pixel art, drawn in code
+    OhmDebug.swift            --ohm and --ohm-snapshot
 Notchbar.entitlements         Calendar access and Automation under the hardened runtime
   Snapshot.swift              --snapshot rendering
 scripts/

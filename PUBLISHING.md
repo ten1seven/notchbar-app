@@ -39,6 +39,7 @@ such as `nordic.json`.
 | `startedAt` | no | A time to count up from, in Unix seconds, shown as hours and minutes. Ignored when `endsAt` is given. |
 | `duration` | no | With `endsAt`, the countdown's full length in seconds, which gives it a progress bar. |
 | `alert` | no | Something worth interrupting for: `{"id", "text", "actions"}`. See "Moments". |
+| `activity` | no | What the app is doing, piece by piece, for Ohm to act out. See "Activity". |
 | `actions` | no | Up to two buttons on the card, each `{"title": "Pause", "url": "myapp://pause"}`. |
 | `ttl` | no | Seconds after the file's last modification at which the data is ignored. |
 
@@ -114,6 +115,47 @@ only while a moment would be seen: it has a notch to draw on, and the window bei
 on that display. With the laptop closed and docked, or the work on an external display, the app
 should fall back to its own alert. The file can be a few seconds behind, so a sticky alert that
 does arrive is still shown. Muting still applies, so keep any sound in the app.
+
+### Activity
+
+Ohm, the desktop pet, acts out what apps are doing. `activity` lists it, one entry per piece of work.
+It changes nothing in the notch, so use it alongside `live` and `alert`, not instead of them.
+
+```json
+"activity": [
+  { "id": "run-8841", "state": "working", "kind": "build", "title": "CI · my-repo", "url": "https://example.com/run/8841" },
+  { "id": "session-12", "state": "waiting", "title": "my-project" }
+]
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Names this piece of work. Keep it the same from `working` to how it ended. |
+| `state` | yes | See below. An entry with a state Notchbar doesn't know is skipped. |
+| `kind` | no | Picks the prop. An unknown one is treated as if it were missing. |
+| `title` | no | Names it in Ohm's menu. |
+| `helpers` | no | With `working`, how many others are pitching in. Up to four are drawn. |
+| `url` | no | Opened by a click on Ohm while it acts out a `waiting`, `succeeded`, `failed` or `news` entry, and from its menu. |
+
+| `state` | What Ohm does | `kind`s |
+|---|---|---|
+| `working` | Works, with one grille bar lit per entry, for as long as it's listed. | `write`, `read`, `run` (the default), `build`, `deploy`, `timer` |
+| `waiting` | Waves with a question mark until it's answered. | |
+| `succeeded` | Celebrates, longer if it was seen working for five minutes. Work seen to take under 20 seconds passes without a fuss. | |
+| `failed` | Smokes for a few seconds. | |
+| `blocked` | Shows a flat battery while nothing is working: a limit is used up. | |
+| `news` | Holds up what arrived for a few seconds. | `plain` (the default), `message`, `alarm`, `power`, `snow` |
+
+- `succeeded`, `failed` and `news` are acted out once per id, so leave the entry in the file for a
+  while and drop it when it's old. The same id can end again after it has been `working` in between.
+- An entry that disappears while `working` was abandoned. Ohm doesn't celebrate it.
+- Give an entry the same `id` as the `alert` about it, if there is one, so Ohm doesn't act both out.
+- Entries already there when Ohm comes out are old news.
+- At most 50 entries are read.
+- One thing is acted out at a time: a failure, then something waiting, a success, news, and work.
+
+An app that publishes no `activity` still gets a reaction: an `alert` counts as news, a live countdown
+as a `timer`, and anything else `live` keeps Ohm awake.
 
 ### Times
 

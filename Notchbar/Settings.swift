@@ -134,6 +134,21 @@ private struct SettingsView: View {
                     }
                 }
             }
+            Section("Ohm") {
+                @Bindable var ohm = PetSettings.shared
+                toggle("Show Ohm on the desktop", $ohm.isOn,
+                       "A little pixel radio that acts out what your apps are up to: builds, deploys, messages, music. It needs no looking after. Drag it anywhere; right-click to choose which apps it reacts to.")
+                LabeledContent {
+                    HStack {
+                        Button(PetZoneStore.shared.zone == nil ? "Set a Zone…" : "Change…") { PetZoneEditor.shared.begin() }
+                        if PetZoneStore.shared.zone != nil { Button("Clear") { PetZoneStore.shared.clear() } }
+                    }
+                } label: {
+                    Text("Zone")
+                    Text("\(PetZoneStore.shared.summary) A zone keeps it to one part of a display.")
+                }
+                .disabled(!ohm.isOn)
+            }
             Section("Accessibility") {
                 LabeledContent("Reading the menu bar", value: trusted ? "Allowed" : "Not allowed")
                 if !trusted {
