@@ -33,11 +33,11 @@ Ohm is a pixel-art pocket radio that floats above your windows and acts out what
 
 - **At work**: its antenna blinks, its grille lights a bar for each thing under way (up to four), and its screen and props show what kind: typing, a scanning beam, a prompt with level bars, a wall of bricks for a build, a rocket for a deploy, an hourglass for a timer. Tiny radios join in for a Claude Code session's subagents.
 - **When something happens**: it waves with a "?" when something needs you, celebrates when work finishes, smokes when it fails, and holds up a message, an alarm clock or a bolt when one arrives. Fresh snow gets a beanie.
-- **In between**: it dances in headphones while the Now Playing widget has music on, shows a flat battery when a limit is used up, goes for short walks, and sleeps after ten quiet minutes.
+- **In between**: it dances in headphones while the Now Playing widget has music on, shows a flat battery when a limit is used up, goes for short walks, and sleeps after ten quiet minutes. While Yield tracks your time it keeps working alongside you, with a clock on its screen, and while Awake keeps your Mac up it has a coffee and stays up too.
 
 It needs no care. Drag it anywhere, and click it to open whatever it's reacting to. Right-click to choose which apps it reacts to, preview everything it does, or hide it for an hour. Its walks stay on the display you put it on; a zone (Settings, or right-click, then drag a box) keeps it to one part of one. It stays still with Reduce Motion on.
 
-Ohm listens to the same files as the notch. Claude Usage, GitHub Status, Vercel Status and Nordic Conditions publish an `activity` list that says what they're doing; for other apps Ohm goes by their alerts and countdowns. It started out in Claude Usage, and keeps the spot and zone it had there.
+Ohm listens to the same files as the notch. Claude Usage, GitHub Status, Vercel Status, Nordic Conditions, Yield and Awake publish an `activity` list that says what they're doing; for other apps Ohm goes by their alerts and countdowns. It started out in Claude Usage, and keeps the spot and zone it had there.
 
 ## Publishing to it
 

@@ -30,7 +30,7 @@ enum OhmDebug {
     private static func snapshot(to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func pose(_ scene: PetScene) -> OhmPose {
-            OhmPose(mood: scene.mood, helpers: 4, tool: scene.tool ?? .write, news: scene.news ?? .plain, age: 1.2)
+            OhmPose(mood: scene.mood, helpers: 4, tool: scene.tool ?? .write, news: scene.news ?? .plain, coffee: scene.coffee, age: 1.2)
         }
         // Everything, at a few moments, on light and dark.
         let frames = [3, 9, 14]
@@ -64,9 +64,10 @@ enum OhmDebug {
         renderer.scale = 1
         if let image = renderer.cgImage { write(image, to: folder.appendingPathComponent("ohm-scenes.png")) }
 
-        // One row per scene, 24 frames (3 seconds) each. Starts at frame 1: frame 0 is a blink.
+        // One row per scene, 24 frames (3 seconds) each. Starts at frame 1: frame 0 is a blink. Coffee starts
+        // later, so its sip is in it.
         let labels = ["Writing", "Building", "Deploying", "Timing", "Working with Helpers", "Something Needs You", "Finished", "Something Failed",
-                      "New Message", "Fresh Snow", "Dancing", "Limit Reached"]
+                      "New Message", "Fresh Snow", "Dancing", "Limit Reached", "Tracking Time", "Having a Coffee", "Time's Up", "Asleep"]
         let rows = labels.compactMap { label in PetScene.all.first { $0.label == label } }
         let columns = 24, width = Int(Ohm.size.width / Ohm.pixel), height = Int(Ohm.size.height / Ohm.pixel)
         guard let context = CGContext(data: nil, width: columns * width, height: rows.count * height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -77,7 +78,7 @@ enum OhmDebug {
                 pose.big = scene.mood == .celebrating
                 // Past the opening jolt or pop, which shouldn't repeat every loop. Confetti is the exception.
                 pose.age = Double(column) / Ohm.framesPerSecond + (scene.mood == .celebrating ? 0 : 1)
-                guard let image = Ohm.image(pose, frame: column + 1) else { continue }
+                guard let image = Ohm.image(pose, frame: column + (scene.coffee ? 35 : 1)) else { continue }
                 context.draw(image, in: CGRect(x: column * width, y: (rows.count - 1 - row) * height, width: width, height: height))
             }
         }

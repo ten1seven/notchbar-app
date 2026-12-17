@@ -54,12 +54,14 @@ struct PublishedActivity: Equatable {
         case blocked
         /// Something arrived. Acted out once per id.
         case news
+        /// Goes on in the background for hours, and gives way to everything else.
+        case ambient
     }
 
     /// Names this piece of work. It keeps its id from `working` to `succeeded` or `failed`.
     let id: String
     let state: State
-    /// What sort of work or news, as one of Ohm's props. See `PetTool` and `PetNews`.
+    /// What sort of work, news or background, as one of Ohm's props. See `PetTool`, `PetNews` and `PetAmbience`.
     let kind: String?
     let title: String?
     /// How many others are pitching in.

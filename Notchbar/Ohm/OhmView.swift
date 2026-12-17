@@ -11,6 +11,8 @@ struct OhmPose {
     var news = PetNews.plain
     /// Headphones on while it works.
     var music = false
+    /// A cup in hand, while it has a hand free.
+    var coffee = false
     var big = false
     /// -1 or 1 while walking, 0 standing.
     var walking = 0
@@ -107,7 +109,7 @@ enum Ohm {
     private static let steel: UInt32 = 0x626A84, glass: UInt32 = 0x243E46, darkGlass: UInt32 = 0x1C2C34
     private static let mint: UInt32 = 0x80F0B0, faint: UInt32 = 0x54807A, gold: UInt32 = 0xFAC44E, red: UInt32 = 0xDE5454
     private static let pink: UInt32 = 0xEC8492, sky: UInt32 = 0x84B4E8, lilac: UInt32 = 0xB49AE0, sleepy: UInt32 = 0x96A0C4
-    private static let smoke: UInt32 = 0x9AA0B4, snow: UInt32 = 0xF4F8FF, leaf: UInt32 = 0x2FA873, alarmGlass: UInt32 = 0x4A2430
+    private static let smoke: UInt32 = 0x9AA0B4, snow: UInt32 = 0xF4F8FF, leaf: UInt32 = 0x2FA873, brew: UInt32 = 0x7A4A32, alarmGlass: UInt32 = 0x4A2430
 
     private enum Eyes { case open, wide, working, shut, joy, crossed, none }
 
@@ -131,30 +133,37 @@ enum Ohm {
         let hop = pose.sincePoke < 0.5 ? Int((5 * sin(pose.sincePoke / 0.5 * .pi)).rounded()) : 0
         // More going on, quicker blinking.
         let beat = pose.sessions >= 3 ? 1 : pose.sessions == 2 ? 2 : 3
-        let pulse = (frame / beat) % 2 == 1
+        // Tracked time goes on all day, so it's calmer.
+        let tracking = pose.mood == .working && pose.tool == .track
+        let pulse = (frame / (tracking ? 8 : beat)) % 2 == 1
         var art = Sprite()
 
         if pose.walking != 0 {
             let step = (frame / 2) % 2
             radio(&art, dy: -step, leftArm: step, rightArm: 1 - step, feet: step == 0 ? (1, 0) : (0, 1))
             face(&art, blink ? .shut : .open, dy: -step, look: pose.walking)
+            if pose.coffee { cup(&art, dy: -step, frame: frame) }
             return art
         }
         switch pose.mood {
         case .idle:
             let glance = [0, 0, 0, 1, 1, 0, 0, -1][(frame / 12) % 8]
-            radio(&art, dy: -hop, leftArm: poked ? -6 : 0, rightArm: poked ? -6 : 0)
-            face(&art, poked ? .joy : blink ? .shut : .open, dy: -hop, look: glance)
+            // A sip every ten seconds or so.
+            let sip = pose.coffee && !poked && (40..<56).contains(frame % 80)
+            radio(&art, dy: -hop, leftArm: poked ? -6 : 0, rightArm: sip ? -3 : poked && !pose.coffee ? -6 : 0)
+            face(&art, poked ? .joy : sip || blink ? .shut : .open, dy: -hop, look: sip ? 0 : glance)
+            if pose.coffee { cup(&art, dy: -hop, frame: frame, sip: sip) }
         case .working, .helpers:
-            radio(&art, dy: -hop, tip: pulse ? red : gold, leftArm: pulse ? -1 : 0, rightArm: pulse ? 0 : -1, lights: max(pose.sessions, 1))
+            radio(&art, dy: -hop, tip: pulse ? red : gold, leftArm: pulse ? -1 : 0, rightArm: pulse ? 0 : -1, lights: tracking ? 0 : max(pose.sessions, 1))
             face(&art, poked ? .joy : blink ? .shut : .working, dy: -hop)
             if !poked { readout(&art, tool: pose.tool, dy: -hop, frame: frame) }
             if pose.music { headphones(&art, dy: -hop) }
-            if pulse { waves(&art, dy: -hop) }
+            if pulse, !tracking { waves(&art, dy: -hop) }
             // Helpers stand where these would go.
             if pose.mood == .working {
                 if pose.tool == .deploy { rocket(&art, frame: frame) }
                 if pose.tool == .timer { hourglass(&art, frame: frame) }
+                if pose.coffee, pose.tool != .deploy, pose.tool != .timer { cup(&art, dy: -hop + (pulse ? 0 : -1), frame: frame) }
             }
             if pose.mood == .helpers { helpers(&art, count: pose.helpers, frame: frame) }
         case .asking:
@@ -324,6 +333,15 @@ enum Ohm {
             art.rect(13, 22 + dy, 14, 2, faint)
             art.rect(13, 22 + dy, max(left, 1), 2, gold)
             for tick in 0..<4 { art[13 + tick * 4 + (tick == 3 ? 1 : 0), 25 + dy] = mint }
+        case .track:
+            // A clock, its hand going round once every eight seconds.
+            let x = 20, y = 23 + dy
+            for (dx, width) in [(-3, 3), (-2, 5), (-1, 7), (0, 7), (1, 7), (2, 5), (3, 3)] { art.rect(x - width / 2, y + dx, width, 1, mint) }
+            for (dx, width) in [(-2, 3), (-1, 5), (0, 5), (1, 5), (2, 3)] { art.rect(x - width / 2, y + dx, width, 1, darkGlass) }
+            let hand = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)][(frame / 8) % 8]
+            art[x, y] = gold
+            art[x + hand.0, y + hand.1] = gold
+            if hand.0 == 0 || hand.1 == 0 { art[x + hand.0 * 2, y + hand.1 * 2] = gold }
         }
     }
 
@@ -349,6 +367,28 @@ enum Ohm {
     }
 
     // MARK: Props
+
+    /// A mug held out by its handle, or at Ohm's mouth for a sip. The handle is always on the hand's side.
+    private static func cup(_ art: inout Sprite, dy: Int, frame: Int, sip: Bool = false) {
+        let x = sip ? 17 : 39, y = (sip ? 22 : 21) + dy
+        let handle = sip ? x + 6 : x - 2
+        part(&art) {
+            $0.rect(x, y, 6, 6, snow)
+            $0.rect(handle, y + 1, 2, 1, snow)
+            $0.rect(sip ? handle + 1 : handle, y + 2, 1, 2, snow)
+            $0.rect(handle, y + 4, 2, 1, snow)
+        }
+        art.rect(x, y, 6, 1, brew)
+        art.rect(x, y + 3, 6, 1, pink)
+        // The hand through the handle: reaching across for a sip, or just out to the side.
+        if sip { part(&art) { $0.rect(handle + 1, y + 1, 10, 3, steel) } } else { part(&art) { $0.rect(33, y + 1, 5, 3, steel) } }
+        guard !sip else { return }
+        // Steam, curling.
+        let curl = (frame / 4) % 2
+        for (dx, rise) in [(1, 0), (4, 1)] {
+            for step in 0..<3 { art[x + dx + (step + curl + rise) % 2, y - 3 - step - rise] = step == 2 ? sleepy : snow }
+        }
+    }
 
     /// Climbs past Ohm's right side and off the top, every three seconds.
     private static func rocket(_ art: inout Sprite, frame: Int) {
@@ -572,12 +612,15 @@ class OhmView: NSView {
     private var interval: TimeInterval? {
         if motion.reduced { return nil }
         let calm = brain.shownMood == .asleep || brain.shownMood == .spent || motion.saving
-        return calm ? 0.5 : 1 / Ohm.framesPerSecond
+        if calm { return 0.5 }
+        // All day long, so cheaper: half the frames.
+        if brain.shownMood == .working, brain.shownTool == .track { return 2 / Ohm.framesPerSecond }
+        return 1 / Ohm.framesPerSecond
     }
 
     private func pose(at now: Date) -> OhmPose {
         OhmPose(mood: brain.shownMood, helpers: brain.shownHelpers, sessions: brain.busyCount, tool: brain.shownTool,
-                news: brain.shownNews, music: brain.music,
+                news: brain.shownNews, music: brain.music, coffee: brain.shownCoffee,
                 big: brain.bigCelebration, walking: Int(motion.walking),
                 sincePoke: motion.reduced ? 99 : now.timeIntervalSince(motion.poked),
                 age: motion.reduced ? 0.6 : now.timeIntervalSince(brain.moodSince))

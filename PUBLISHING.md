@@ -141,9 +141,10 @@ It changes nothing in the notch, so use it alongside `live` and `alert`, not ins
 |---|---|---|
 | `working` | Works, with one grille bar lit per entry, for as long as it's listed. | `write`, `read`, `run` (the default), `build`, `deploy`, `timer` |
 | `waiting` | Waves with a question mark until it's answered. | |
-| `succeeded` | Celebrates, longer if it was seen working for five minutes. Work seen to take under 20 seconds passes without a fuss. | |
+| `succeeded` | Celebrates, longer if it was seen working for five minutes. Work seen to take under 20 seconds passes without a fuss. A `goal` is always a big one. | `goal` |
 | `failed` | Smokes for a few seconds. | |
 | `blocked` | Shows a flat battery while nothing is working: a limit is used up. | |
+| `ambient` | Goes on in the background: it gives way to everything else and lights no grille bar. With `track`, Ohm works alongside you. With `coffee`, it holds a cup and stays up. | `track`, `coffee` |
 | `news` | Holds up what arrived for a few seconds. | `plain` (the default), `message`, `alarm`, `power`, `snow` |
 
 - `succeeded`, `failed` and `news` are acted out once per id, so leave the entry in the file for a
@@ -151,6 +152,8 @@ It changes nothing in the notch, so use it alongside `live` and `alert`, not ins
 - An entry that disappears while `working` was abandoned. Ohm doesn't celebrate it.
 - Give an entry the same `id` as the `alert` about it, if there is one, so Ohm doesn't act both out.
 - Entries already there when Ohm comes out are old news.
+- Use `ambient` for what lasts for hours, such as tracked time, and `working` for a job that ends. Notchbar
+  0.2.0 skips `ambient` entries.
 - At most 50 entries are read.
 - One thing is acted out at a time: a failure, then something waiting, a success, news, and work.
 
