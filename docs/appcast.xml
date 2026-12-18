@@ -3,6 +3,19 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.4</title>
+      <pubDate>Fri, 18 Dec 2026 08:40:47 -0700</pubDate>
+      <sparkle:version>15</sparkle:version>
+      <sparkle:shortVersionString>0.2.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>When you hover over the notch, apps with something going on come first: with a message unread, Messages is the first tile under your cursor instead of off to the right.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.4/Notchbar.zip" length="1897474" type="application/octet-stream" sparkle:edSignature="Bsv2g4LpaaIIb6hqi166Tsw1pHGDUwZqdjd4ize5dByc9HR/ukVlOQW7vJkvAQHbUesAerEQhMRuSlAzXkFIAg=="/>
+    </item>
+    <item>
       <title>Version 0.2.3</title>
       <pubDate>Fri, 18 Dec 2026 07:43:45 -0700</pubDate>
       <sparkle:version>14</sparkle:version>
