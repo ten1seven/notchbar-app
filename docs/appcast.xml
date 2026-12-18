@@ -3,6 +3,19 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.6</title>
+      <pubDate>Fri, 18 Dec 2026 15:26:49 -0700</pubDate>
+      <sparkle:version>17</sparkle:version>
+      <sparkle:shortVersionString>0.2.6</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Ohm has two friends who can stand in for it: Volt, a rabbit-eared television, and Amp, an alarm clock. Pick one under Settings → Desktop Pet, or from the pet's right-click menu.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.6/Notchbar.zip" length="1915210" type="application/octet-stream" sparkle:edSignature="kCICTt8gG+FBJFh4NrYIQJG+sDebvV8S7cH9Ecq8ZIaPZoJlgkD0CDZULjqiXlMgE0A5BfQEWo9pqEzlRGhaDw=="/>
+    </item>
+    <item>
       <title>Version 0.2.5</title>
       <pubDate>Fri, 18 Dec 2026 09:05:20 -0700</pubDate>
       <sparkle:version>16</sparkle:version>
