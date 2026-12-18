@@ -359,7 +359,7 @@ final class PetController: NSObject {
 
     private func menu() -> NSMenu {
         let menu = NSMenu()
-        let title = NSMenuItem(title: "Ohm: \(brain.shownMood.label)", action: nil, keyEquivalent: "")
+        let title = NSMenuItem(title: "\(PetSettings.shared.character.name): \(brain.shownMood.label)", action: nil, keyEquivalent: "")
         menu.addItem(title)
         for activity in brain.current {
             let name = activity.title ?? PetFeed.name(of: activity.source, in: items)
@@ -382,6 +382,16 @@ final class PetController: NSObject {
         }
         let preview = NSMenuItem(title: "Preview", action: nil, keyEquivalent: "")
         preview.submenu = previews
+        let characters = NSMenu()
+        for character in PetCharacter.allCases {
+            let item = NSMenuItem(title: character.name, action: #selector(setCharacter(_:)), keyEquivalent: "")
+            item.representedObject = character.rawValue
+            item.target = self
+            item.state = PetSettings.shared.character == character ? .on : .off
+            characters.addItem(item)
+        }
+        let character = NSMenuItem(title: "Character", action: nil, keyEquivalent: "")
+        character.submenu = characters
         let sources = NSMenu()
         for name in Set(items.map(\.name)).union(PetSettings.shared.ignored).sorted() {
             let item = NSMenuItem(title: PetFeed.name(of: name, in: items), action: #selector(toggleSource(_:)), keyEquivalent: "")
@@ -394,6 +404,7 @@ final class PetController: NSObject {
         react.submenu = sources
         if !sources.items.isEmpty { menu.addItem(react) }
         menu.addItem(preview)
+        menu.addItem(character)
         menu.addItem(.separator())
         let hasZone = PetZoneStore.shared.zone != nil
         let zone = NSMenuItem(title: hasZone ? "Change Zone…" : "Set a Zone…", action: #selector(setZone), keyEquivalent: "")
@@ -408,10 +419,15 @@ final class PetController: NSObject {
         let nap = NSMenuItem(title: "Hide for an Hour", action: #selector(hideForAnHour), keyEquivalent: "")
         nap.target = self
         menu.addItem(nap)
-        let off = NSMenuItem(title: "Turn Off Ohm", action: #selector(turnOff), keyEquivalent: "")
+        let off = NSMenuItem(title: "Turn Off \(PetSettings.shared.character.name)", action: #selector(turnOff), keyEquivalent: "")
         off.target = self
         menu.addItem(off)
         return menu
+    }
+
+    @objc private func setCharacter(_ item: NSMenuItem) {
+        guard let raw = item.representedObject as? String, let character = PetCharacter(rawValue: raw) else { return }
+        PetSettings.shared.character = character
     }
 
     @objc private func open(_ item: NSMenuItem) {

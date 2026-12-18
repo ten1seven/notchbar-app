@@ -8,7 +8,7 @@ final class PetSettings {
     static let shared = PetSettings()
     /// `--ohm` runs Ohm without the notch.
     static let runsAlone = CommandLine.arguments.contains("--ohm")
-    private static let onKey = "showPet", ignoredKey = "petIgnored"
+    private static let onKey = "showPet", ignoredKey = "petIgnored", characterKey = "petCharacter"
 
     var isOn: Bool {
         didSet {
@@ -18,11 +18,16 @@ final class PetSettings {
     }
     /// Published names Ohm takes no notice of.
     private(set) var ignored: [String]
+    /// Who's out: Ohm, or one of the others.
+    var character: PetCharacter {
+        didSet { UserDefaults.standard.set(character.rawValue, forKey: Self.characterKey) }
+    }
 
     private init() {
         Self.adoptFromClaudeUsage()
         isOn = UserDefaults.standard.bool(forKey: Self.onKey)
         ignored = UserDefaults.standard.stringArray(forKey: Self.ignoredKey) ?? []
+        character = UserDefaults.standard.string(forKey: Self.characterKey).flatMap(PetCharacter.init(rawValue:)) ?? .ohm
     }
 
     func toggle(_ name: String) {

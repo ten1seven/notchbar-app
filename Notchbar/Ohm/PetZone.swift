@@ -59,9 +59,10 @@ final class PetZoneStore {
 
     /// For Settings.
     var summary: String {
-        guard let zone else { return "Ohm roams the display you put it on." }
-        guard active != nil else { return "\(zone.displayName) isn't connected, so Ohm is roaming freely until it's back." }
-        return "Ohm stays in its zone on \(zone.displayName)."
+        let name = PetSettings.shared.character.name
+        guard let zone else { return "\(name) roams the display you put it on." }
+        guard active != nil else { return "\(zone.displayName) isn't connected, so \(name) is roaming freely until it's back." }
+        return "\(name) stays in its zone on \(zone.displayName)."
     }
 
     /// `rect` is in screen coordinates.
@@ -217,7 +218,7 @@ private final class ZoneView: NSView {
         if let current, shown == nil { outline(current, dashed: true) }
         if let shown { outline(shown, dashed: false) }
 
-        let text = NSAttributedString(string: "Drag a box around the area Ohm can roam.  Esc to cancel.", attributes: [
+        let text = NSAttributedString(string: "Drag a box around the area \(PetSettings.shared.character.name) can roam.  Esc to cancel.", attributes: [
             .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor.white,
         ])
         let size = text.size()

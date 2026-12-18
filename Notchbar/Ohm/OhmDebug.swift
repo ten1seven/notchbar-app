@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// - `--ohm-snapshot <folder>` draws everything Ohm does to `ohm-scenes.png`, and the website's animated
-///   sprite sheet (`docs/img/ohm.png`) to `ohm.png`, then quits.
+/// - `--ohm-snapshot <folder>` draws everything Ohm does to `ohm-scenes.png` (and the other characters to
+///   `volt-scenes.png` and so on), and the website's animated sprite sheet (`docs/img/ohm.png`) to `ohm.png`,
+///   then quits.
 /// - `--ohm` runs Ohm without the notch, next to an installed copy of Notchbar. Add `--items <folder>` to
 ///   follow published files from another folder.
 @MainActor
@@ -34,12 +35,14 @@ enum OhmDebug {
         }
         // Everything, at a few moments, on light and dark.
         let frames = [3, 9, 14]
+        for character in PetCharacter.allCases {
         var scenes = PetScene.all.map { (label: $0.label, pose: pose($0)) }
         scenes.append(("Big finish", OhmPose(mood: .celebrating, big: true, age: 1.3)))
         scenes.append(("Walking", OhmPose(mood: .idle, walking: 1)))
         scenes.append(("Poked", OhmPose(mood: .idle, sincePoke: 0.25)))
         scenes.append(("Working to music", OhmPose(mood: .working, sessions: 3, tool: .run, music: true)))
         scenes.append(("Just failed", OhmPose(mood: .failed, age: 0.3)))
+        for index in scenes.indices { scenes[index].pose.character = character }
         let sheet = HStack(spacing: 0) {
             ForEach([false, true], id: \.self) { dark in
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(Ohm.size.width * CGFloat(frames.count) + 8)), count: 2), spacing: 8) {
@@ -62,7 +65,8 @@ enum OhmDebug {
         }
         let renderer = ImageRenderer(content: sheet)
         renderer.scale = 1
-        if let image = renderer.cgImage { write(image, to: folder.appendingPathComponent("ohm-scenes.png")) }
+        if let image = renderer.cgImage { write(image, to: folder.appendingPathComponent("\(character.rawValue)-scenes.png")) }
+        }
 
         // The bubble that says what it's doing, over Ohm at work.
         let said = VStack(spacing: -6) {

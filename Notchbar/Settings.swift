@@ -134,10 +134,17 @@ private struct SettingsView: View {
                     }
                 }
             }
-            Section("Ohm") {
+            Section("Desktop Pet") {
                 @Bindable var ohm = PetSettings.shared
-                toggle("Show Ohm on the desktop", $ohm.isOn,
-                       "A little pixel radio that acts out what your apps are up to: builds, deploys, messages, music. It needs no looking after. Drag it anywhere; right-click to choose which apps it reacts to.")
+                toggle("Show \(ohm.character.name) on the desktop", $ohm.isOn,
+                       "A little pixel character that acts out what your apps are up to: builds, deploys, messages, music. It needs no looking after. Drag it anywhere; right-click to choose which apps it reacts to.")
+                Picker(selection: $ohm.character) {
+                    ForEach(PetCharacter.allCases) { Text($0.name).tag($0) }
+                } label: {
+                    Text("Character")
+                    Text("\(ohm.character.name) is \(ohm.character.blurb). They all act out the same things.")
+                }
+                .disabled(!ohm.isOn)
                 LabeledContent {
                     HStack {
                         Button(PetZoneStore.shared.zone == nil ? "Set a Zone…" : "Change…") { PetZoneEditor.shared.begin() }
