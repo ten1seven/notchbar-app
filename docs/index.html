@@ -65,7 +65,7 @@
     background: rgba(123,108,240,.1); border: 1px solid rgba(123,108,240,.3); padding: 6px 12px; border-radius: 999px;
   }
   .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--violet-hi); box-shadow: 0 0 12px var(--violet); }
-  h1 { font: 800 clamp(44px, 6.4vw, 84px)/.98 var(--round); letter-spacing: -.035em; margin: 22px 0; }
+  h1 { font: 800 clamp(44px, 6.4vw, 84px)/.98 var(--round); letter-spacing: -.035em; margin: 22px 0; text-wrap: pretty; }
   h1 .grad { background: linear-gradient(100deg, #fff 5%, var(--violet-hi) 50%, var(--violet) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .lede { font-size: 20px; color: var(--muted); max-width: 640px; margin: 0 auto 34px; }
   .lede strong { color: var(--ink); font-weight: 600; }
@@ -208,7 +208,7 @@
   /* ---------- sections ---------- */
   section { max-width: 1180px; margin: 0 auto; padding: 110px 28px 0; }
   .kicker { font: 600 13px var(--round); letter-spacing: .1em; text-transform: uppercase; color: var(--violet-hi); margin: 0 0 12px; }
-  h2 { font: 750 clamp(32px, 4vw, 50px)/1.05 var(--round); letter-spacing: -.025em; margin: 0 0 18px; }
+  h2 { font: 750 clamp(32px, 4vw, 50px)/1.05 var(--round); letter-spacing: -.025em; margin: 0 0 18px; text-wrap: pretty; }
   .sub { color: var(--muted); font-size: 19px; max-width: 660px; margin: 0; }
 
   .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 50px; }
@@ -248,6 +248,9 @@
   .codecard .result .cardx { cursor: default; width: 100%; display: block; }
 
   .apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 46px; }
+  .apps.five { grid-template-columns: repeat(6, 1fr); }
+  .apps.five .app { grid-column: span 2; }
+  .apps.five .app:nth-child(n+4) { grid-column: span 3; }
   .app { display: block; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 18px 16px; transition: border-color .2s, transform .2s; }
   a.app:hover { border-color: rgba(123,108,240,.45); transform: translateY(-3px); }
   .app .g { width: 34px; height: 34px; border-radius: 10px; background: #000; display: grid; place-items: center; margin-bottom: 12px; border: 1px solid var(--line); }
@@ -290,11 +293,13 @@
     .sizes { grid-template-columns: 1fr 1fr; }
     .sizes div:nth-child(2) { border-right: none; }
     .sizes div:nth-child(n+3) { border-top: 1px solid var(--line); }
-    .apps, .pals { grid-template-columns: 1fr 1fr; }
+    .apps, .pals, .apps.five { grid-template-columns: 1fr 1fr; }
+    .apps.five .app, .apps.five .app:nth-child(n+4) { grid-column: auto; }
+    .apps.five .app:last-child { grid-column: 1 / -1; }
     .menubar .opt { display: none; }
   }
   @media (max-width: 600px) {
-    .features, .sizes, .apps, .pals { grid-template-columns: 1fr; }
+    .features, .sizes, .apps, .pals, .apps.five { grid-template-columns: 1fr; }
     .sizes div { border-right: none; border-top: 1px solid var(--line); }
     .sizes div:first-child { border-top: none; }
     nav a.link { display: none; }
@@ -426,7 +431,7 @@
   <p class="kicker reveal">Built in</p>
   <h2 class="reveal">Five widgets for the things macOS already knows.</h2>
   <p class="sub reveal">Each one is off until you switch it on in Settings, and asks for its own permission only then. They share the notch on the same terms as everything else.</p>
-  <div class="apps">
+  <div class="apps five">
     <div class="app reveal"><div class="g" data-g="cal"></div><b>Calendar</b><span>Your next event, with how soon it starts beside the notch for the last fifteen minutes, and a Join button when there's a call link.</span></div>
     <div class="app reveal"><div class="g" data-g="check"></div><b>Reminders</b><span>What's due today, a ring to tick each one off, and a moment when one comes due.</span></div>
     <div class="app reveal"><div class="g" data-g="note"></div><b>Now Playing</b><span>Music or Spotify: the cover beside the notch with sound bars next to it, and a card in the cover's own colour.</span></div>
