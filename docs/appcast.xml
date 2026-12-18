@@ -3,6 +3,19 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.5</title>
+      <pubDate>Fri, 18 Dec 2026 09:05:20 -0700</pubDate>
+      <sparkle:version>16</sparkle:version>
+      <sparkle:shortVersionString>0.2.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>While music plays, Ohm dances more calmly: it no longer sways from side to side, and it moves about once a second.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.5/Notchbar.zip" length="1897393" type="application/octet-stream" sparkle:edSignature="E3iRgfNpCL5Q3oWG31BsUpakXNySijrSVmtrz/ZVpuJnfTlwtXZosbPoYM1Be2v1DvV4fZ+TyyStoktd8NcNAA=="/>
+    </item>
+    <item>
       <title>Version 0.2.4</title>
       <pubDate>Fri, 18 Dec 2026 08:40:47 -0700</pubDate>
       <sparkle:version>15</sparkle:version>
