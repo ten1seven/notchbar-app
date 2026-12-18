@@ -177,6 +177,7 @@ final class DrawerModel: ObservableObject {
         guard mode == .glance || mode == .open, held == nil else { return }
         let rows = currentRows
         guard !rows.isEmpty else { return }
+        heldLiveSince = liveSince
         held = rows.map { row in
             var row = row
             row.heldSpan = row.span
@@ -187,6 +188,7 @@ final class DrawerModel: ObservableObject {
     /// Lets the layout follow the menu bar again, once the notch has finished closing.
     func release() {
         held = nil
+        heldLiveSince = nil
         chipWidths = [:]
     }
 
@@ -260,6 +262,25 @@ final class DrawerModel: ObservableObject {
             .sorted { since($0.element) != since($1.element) ? since($0.element) > since($1.element) : $0.offset < $1.offset }
             .prefix(2).map(\.element)
     }
+    /// `liveSince` as it was when the notch opened, so the strip's order holds while it is out.
+    private var heldLiveSince: [String: Date]?
+
+    /// The rows in the order the strip shows them: those asking for the spot beside the notch
+    /// first, newest first, so whatever the notch is pointing at is the first chip under the
+    /// cursor rather than somewhere off to the right; the rest in bar order.
+    var stripRows: [DrawerRow] {
+        let since = heldLiveSince ?? liveSince
+        func asked(_ row: DrawerRow) -> Date? { row.source.flatMap { since[$0] } }
+        return rows.enumerated().sorted { a, b in
+            switch (asked(a.element), asked(b.element)) {
+            case let (x?, y?) where x != y: x > y
+            case (_?, nil): true
+            case (nil, _?): false
+            default: a.offset < b.offset
+            }
+        }.map(\.element)
+    }
+
     /// Whether a published file is still asking for the spot beside the notch.
     func isAsking(_ source: String) -> Bool { liveSince[source] != nil }
     /// How far the resting items reach on each side of the notch; zero for none. The controller
@@ -795,7 +816,7 @@ struct DrawerView: View {
                 .foregroundStyle(secondary)
                 .padding(14)
         } else if shownMode == .glance {
-            GlanceStrip(rows: rows, model: model).transition(.opacity)
+            GlanceStrip(rows: model.stripRows, model: model).transition(.opacity)
         } else {
             OpenPanel(rows: rows, model: model).transition(.opacity)
         }
