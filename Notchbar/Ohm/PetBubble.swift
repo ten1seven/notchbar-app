@@ -17,7 +17,7 @@ final class PetBubble {
 
     /// Shows or refreshes the bubble over Ohm's window.
     func show(_ lines: [PetLine], hint: String?, over pet: NSWindow) {
-        let view = PetBubbleView(lines: lines, hint: hint)
+        var view = PetBubbleView(lines: lines, hint: hint)
         if panel == nil {
             let made = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             made.isOpaque = false
@@ -39,11 +39,15 @@ final class PetBubble {
         let size = CGSize(width: min(fitting.width, PetBubbleView.widest), height: fitting.height)
         let frame = pet.frame
         // Centred over Ohm's head, kept on its display.
-        var origin = NSPoint(x: frame.minX + Ohm.body.midX - size.width / 2, y: frame.maxY - Ohm.body.minY + 2)
+        let antenna = frame.minX + Ohm.antennaX
+        var origin = NSPoint(x: antenna - size.width / 2, y: frame.maxY - Ohm.body.minY + 2)
         if let visible = (pet.screen ?? NSScreen.main)?.visibleFrame {
             origin.x = min(max(origin.x, visible.minX + 4), visible.maxX - size.width - 4)
             origin.y = min(origin.y, visible.maxY - size.height)
         }
+        // Pushed aside by the screen's edge, the bubble still points at Ohm.
+        view.tailOffset = antenna - (origin.x + size.width / 2)
+        host.rootView = view
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
         if panel.parent == nil {
             panel.level = pet.level
@@ -65,6 +69,8 @@ final class PetBubble {
 struct PetBubbleView: View {
     let lines: [PetLine]
     let hint: String?
+    /// How far right of the bubble's middle the tail sits, in points.
+    var tailOffset: CGFloat = 0
     /// The most lines shown; the rest are counted.
     static let most = 5
     static let widest: CGFloat = 320
@@ -104,12 +110,12 @@ struct PetBubbleView: View {
         .frame(alignment: .leading)
         .padding(.bottom, CGFloat(Self.tail) * Self.p)
         // Over the tail's room too, so the tail isn't clipped.
-        .background { Canvas { context, size in Self.draw(in: &context, size: size) } }
+        .background { Canvas { context, size in Self.draw(in: &context, size: size, tail: tailOffset) } }
         .padding(Self.p)
     }
 
     /// The bubble on whole Ohm pixels, so its edges are as crisp as Ohm's.
-    private static func draw(in context: inout GraphicsContext, size: CGSize) {
+    private static func draw(in context: inout GraphicsContext, size: CGSize, tail offset: CGFloat) {
         let w = Int(size.width / p), h = Int(size.height / p) - tail
         guard w > 8, h > 6 else { return }
         func px(_ x: Int, _ y: Int, _ width: Int, _ height: Int, _ color: Color) {
@@ -127,7 +133,8 @@ struct PetBubbleView: View {
         px(w - 1, 2, 1, h - 4, ink)
         for (x, y) in [(1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)] { px(x, y, 1, 1, ink) }
         // The tail, out of the middle of the bottom edge, a pixel narrower a side each row down.
-        let c = w / 2
+        // Never into the stepped corners.
+        let c = min(max(w / 2 + Int((offset / p).rounded()), tail + 1), w - tail - 2)
         for row in 0..<tail {
             let half = tail - 1 - row, y = h - 1 + row
             if half > 0 { px(c - half + 1, y, half * 2 - 1, 1, row == 0 ? shade : shell) }

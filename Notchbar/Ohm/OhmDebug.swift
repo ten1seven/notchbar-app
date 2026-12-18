@@ -66,16 +66,19 @@ enum OhmDebug {
 
         // The bubble that says what it's doing, over Ohm at work.
         let said = VStack(spacing: -6) {
+            // As it looks with Ohm near the screen's right edge: pushed left, still pointing at the antenna.
             PetBubbleView(lines: [PetLine(what: "Building", detail: "Merged to main · hrc · GitHub Status"),
                                   PetLine(what: "Writing with 2 helpers", detail: "notchbar · Claude Usage"),
                                   PetLine(what: "Tracking time", detail: "Yield")],
-                          hint: "Click to open")
+                          hint: "Click to open", tailOffset: 90)
                 .frame(width: PetBubbleView.widest)
+                .offset(x: -90 + Ohm.antennaX - Ohm.size.width / 2)
             if let image = Ohm.image(OhmPose(mood: .working, tool: .build, tracking: true, age: 1.2), frame: 9) {
                 Image(decorative: image, scale: 1 / Ohm.pixel).interpolation(.none)
             }
         }
         .padding(12)
+        .padding(.leading, 180)
         .background(Color(white: 0.85))
         let bubble = ImageRenderer(content: said)
         bubble.scale = 2

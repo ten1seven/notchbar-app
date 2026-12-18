@@ -106,6 +106,8 @@ enum Ohm {
     /// The part that takes clicks.
     static let body = CGRect(x: 30, y: 18, width: 68, height: 74)
     static let framesPerSecond = 8.0
+    /// The middle of the antenna, in view coordinates: what a speech bubble points at.
+    static let antennaX = CGFloat(25 + Sprite.marginX) * pixel + pixel / 2
 
     private static let ink: UInt32 = 0x1E2234, shell: UInt32 = 0xE8DCBE, shade: UInt32 = 0xB8A88E, shine: UInt32 = 0xFAF4E0
     private static let steel: UInt32 = 0x626A84, glass: UInt32 = 0x243E46, darkGlass: UInt32 = 0x1C2C34
