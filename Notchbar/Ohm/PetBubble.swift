@@ -60,6 +60,8 @@ final class PetBubble {
     }
 }
 
+/// Drawn like Ohm: its shell colours, an ink outline one Ohm pixel thick, stepped corners and a
+/// stepped tail, in a Chicago-style face.
 struct PetBubbleView: View {
     let lines: [PetLine]
     let hint: String?
@@ -67,42 +69,70 @@ struct PetBubbleView: View {
     static let most = 5
     static let widest: CGFloat = 320
 
+    private static let p = Ohm.pixel
+    private static func color(_ hex: UInt32) -> Color {
+        Color(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+    // Ohm's own: ink, shell, the shell's shade and shine, and steel.
+    static let ink = color(0x1E2234), shell = color(0xE8DCBE), shade = color(0xB8A88E), shine = color(0xFAF4E0), steel = color(0x626A84)
+    /// Silom ships with macOS; the system face if it's ever missing.
+    private static func face(_ size: CGFloat) -> Font {
+        NSFont(name: "Silom", size: size) != nil ? .custom("Silom", size: size) : .system(size: size, weight: .bold, design: .monospaced)
+    }
+    /// Rows of the tail below the bubble, in Ohm pixels.
+    private static let tail = 4
+
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(lines.prefix(Self.most), id: \.self) { line in
-                    (Text(line.what).fontWeight(.semibold)
-                        + Text(line.detail.map { "  \($0)" } ?? "").foregroundStyle(.white.opacity(0.65)))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                if lines.count > Self.most {
-                    Text("and \(lines.count - Self.most) more").foregroundStyle(.white.opacity(0.65))
-                }
-                if let hint {
-                    Text(hint).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).padding(.top, 1)
-                }
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(lines.prefix(Self.most), id: \.self) { line in
+                (Text(line.what).foregroundStyle(Self.ink)
+                    + Text(line.detail.map { "  \($0)" } ?? "").foregroundStyle(Self.steel))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            .font(.system(size: 11))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .frame(alignment: .leading)
-            .background(Color(white: 0.1).opacity(0.94), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            // The tail, pointing down at Ohm.
-            Triangle().fill(Color(white: 0.1).opacity(0.94)).frame(width: 12, height: 6)
+            if lines.count > Self.most {
+                Text("and \(lines.count - Self.most) more").foregroundStyle(Self.steel)
+            }
+            if let hint {
+                Text(hint).font(Self.face(9)).foregroundStyle(Self.steel.opacity(0.75)).padding(.top, 1)
+            }
         }
-        .padding(4)
+        .font(Self.face(11))
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 9)
+        .frame(alignment: .leading)
+        .padding(.bottom, CGFloat(Self.tail) * Self.p)
+        // Over the tail's room too, so the tail isn't clipped.
+        .background { Canvas { context, size in Self.draw(in: &context, size: size) } }
+        .padding(Self.p)
     }
 
-    private struct Triangle: Shape {
-        func path(in rect: CGRect) -> Path {
-            Path { p in
-                p.move(to: CGPoint(x: rect.minX, y: rect.minY))
-                p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-                p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-                p.closeSubpath()
-            }
+    /// The bubble on whole Ohm pixels, so its edges are as crisp as Ohm's.
+    private static func draw(in context: inout GraphicsContext, size: CGSize) {
+        let w = Int(size.width / p), h = Int(size.height / p) - tail
+        guard w > 8, h > 6 else { return }
+        func px(_ x: Int, _ y: Int, _ width: Int, _ height: Int, _ color: Color) {
+            context.fill(Path(CGRect(x: CGFloat(x) * p, y: CGFloat(y) * p, width: CGFloat(width) * p, height: CGFloat(height) * p)), with: .color(color))
+        }
+        // The fill, a pixel in from the corners.
+        px(2, 1, w - 4, h - 2, shell)
+        px(1, 2, w - 2, h - 4, shell)
+        px(2, 1, w - 4, 1, shine)
+        px(2, h - 2, w - 4, 1, shade)
+        // The outline, with a pixel stepped in at each corner.
+        px(2, 0, w - 4, 1, ink)
+        px(2, h - 1, w - 4, 1, ink)
+        px(0, 2, 1, h - 4, ink)
+        px(w - 1, 2, 1, h - 4, ink)
+        for (x, y) in [(1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)] { px(x, y, 1, 1, ink) }
+        // The tail, out of the middle of the bottom edge, a pixel narrower a side each row down.
+        let c = w / 2
+        for row in 0..<tail {
+            let half = tail - 1 - row, y = h - 1 + row
+            if half > 0 { px(c - half + 1, y, half * 2 - 1, 1, row == 0 ? shade : shell) }
+            px(c - half, y, 1, 1, ink)
+            px(c + half, y, 1, 1, ink)
         }
     }
 }
