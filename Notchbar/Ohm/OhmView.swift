@@ -217,14 +217,13 @@ enum Ohm {
                 bubble(&art, pose.news, frame: frame, age: pose.age)
             }
         case .dancing:
-            // A bar of four beats: lean left, lean right, with a dip between.
-            let beat = (frame / 3) % 4, dip = frame % 3 == 0 ? 1 : 0
-            radio(&art, dy: dip - hop, tip: beat % 2 == 0 ? pink : mint, leftArm: beat < 2 ? -6 : 0, rightArm: beat < 2 ? 0 : -6,
-                  feet: beat % 2 == 0 ? (1, 0) : (0, 1), lights: [2, 4, 3, 1][(frame / 2) % 4])
-            face(&art, .joy, dy: dip - hop)
-            headphones(&art, dy: dip - hop)
-            art = art.shifted(beat < 2 ? -1 : 1)
-            notes(&art, frame: frame)
+            // A slow groove: one arm up, then the other, tapping a foot. It stays in place, so it doesn't pull the eye.
+            let beat = (frame / 8) % 4
+            radio(&art, dy: -hop, tip: beat % 2 == 0 ? pink : mint, leftArm: beat < 2 ? -6 : 0, rightArm: beat < 2 ? 0 : -6,
+                  feet: beat % 2 == 0 ? (1, 0) : (0, 1), lights: [2, 4, 3, 1][(frame / 8) % 4])
+            face(&art, .joy, dy: -hop)
+            headphones(&art, dy: -hop)
+            notes(&art, frame: frame / 2)
         case .spent:
             radio(&art, dy: -hop, tip: steel, antenna: 5, leftArm: 2, rightArm: 2, screen: darkGlass)
             // A flat battery, its last sliver blinking.
