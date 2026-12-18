@@ -64,6 +64,23 @@ enum OhmDebug {
         renderer.scale = 1
         if let image = renderer.cgImage { write(image, to: folder.appendingPathComponent("ohm-scenes.png")) }
 
+        // The bubble that says what it's doing, over Ohm at work.
+        let said = VStack(spacing: -6) {
+            PetBubbleView(lines: [PetLine(what: "Building", detail: "Merged to main · hrc · GitHub Status"),
+                                  PetLine(what: "Writing with 2 helpers", detail: "notchbar · Claude Usage"),
+                                  PetLine(what: "Tracking time", detail: "Yield")],
+                          hint: "Click to open")
+                .frame(width: PetBubbleView.widest)
+            if let image = Ohm.image(OhmPose(mood: .working, tool: .build, tracking: true, age: 1.2), frame: 9) {
+                Image(decorative: image, scale: 1 / Ohm.pixel).interpolation(.none)
+            }
+        }
+        .padding(12)
+        .background(Color(white: 0.85))
+        let bubble = ImageRenderer(content: said)
+        bubble.scale = 2
+        if let image = bubble.cgImage { write(image, to: folder.appendingPathComponent("ohm-bubble.png")) }
+
         // One row per scene, 24 frames (3 seconds) each. Starts at frame 1: frame 0 is a blink. Coffee starts
         // later, so its sip is in it.
         let labels = ["Writing", "Building", "Deploying", "Timing", "Working with Helpers", "Something Needs You", "Finished", "Something Failed",

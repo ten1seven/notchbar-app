@@ -79,6 +79,9 @@ final class PetController: NSObject {
     private var home = NSPoint.zero
     private var nextWalk = Date().addingTimeInterval(8)
     private var hiddenUntil: Date?
+    private let bubble = PetBubble()
+    /// When the cursor came onto Ohm, while it is there.
+    private var hoverSince: Date?
     private static let homeKey = "petHome"
 
     func setVisible(_ visible: Bool) { visible ? show() : hide() }
@@ -105,7 +108,7 @@ final class PetController: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         let view = PetView(brain: brain, motion: motion)
         view.onClick = { [weak self] in self?.click() }
-        view.onDragStart = { [weak self] in self?.dragging = true; self?.stopWalk() }
+        view.onDragStart = { [weak self] in self?.dragging = true; self?.stopWalk(); self?.bubble.hide() }
         view.onDragEnd = { [weak self] in self?.dropped() }
         view.makeMenu = { [weak self] in self?.menu() }
         panel.contentView = view
@@ -142,6 +145,8 @@ final class PetController: NSObject {
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         PetZoneStore.shared.onChange = {}
+        bubble.hide()
+        hoverSince = nil
         panel?.close()
         panel = nil
         hiddenUntil = nil
@@ -161,6 +166,7 @@ final class PetController: NSObject {
         // Nothing announces an item expiring or its app quitting, so look now and then.
         ticks += 1
         if ticks % 10 == 0 { sync() } else { brain.tick() }
+        if bubble.isShown { say() }
         if let until = hiddenUntil, until <= Date() {
             hiddenUntil = nil
             panel?.orderFrontRegardless()
@@ -251,8 +257,78 @@ final class PetController: NSObject {
         guard let panel, !dragging else { return }
         let mouse = NSEvent.mouseLocation
         let point = NSPoint(x: mouse.x - panel.frame.minX, y: panel.frame.maxY - mouse.y)
-        let outside = !Ohm.body.contains(point)
+        let outside = !Ohm.body.contains(point) || !panel.isVisible
         if panel.ignoresMouseEvents != outside { panel.ignoresMouseEvents = outside }
+        if outside {
+            hoverSince = nil
+            bubble.hide()
+        } else if hoverSince == nil {
+            // A moment's pause, so passing over Ohm on the way somewhere else doesn't flash it up.
+            let since = Date()
+            hoverSince = since
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self, self.hoverSince == since, !self.dragging else { return }
+                self.say()
+            }
+        }
+    }
+
+    // MARK: Saying what it's doing
+
+    private func say() {
+        guard let panel else { return }
+        bubble.show(lines(), hint: brain.focusURL != nil ? "Click to open" : nil, over: panel)
+    }
+
+    /// What Ohm is acting out, most pressing first, then everything else going on.
+    func lines() -> [PetLine] {
+        if let scene = brain.preview { return [PetLine(what: "Preview", detail: scene.label)] }
+        func detail(_ a: PetActivity) -> String {
+            let app = PetFeed.name(of: a.source, in: items)
+            guard let title = a.title, !title.isEmpty else { return app }
+            return title.localizedCaseInsensitiveContains(app) ? title : "\(title) · \(app)"
+        }
+        var lines: [PetLine] = []
+        let mood = brain.shownMood
+        if let focus = brain.focus, [.failed, .celebrating, .news].contains(mood) {
+            let what: String = switch mood {
+            case .failed: "Failed"
+            case .celebrating: "Finished"
+            default: switch focus.kind.flatMap(PetNews.init(rawValue:)) ?? .plain {
+                case .message: "New message"
+                case .alarm: "Time's up"
+                case .power: "Power"
+                case .snow: "Fresh snow"
+                case .plain: "News"
+            }
+            }
+            lines.append(PetLine(what: what, detail: detail(focus)))
+        }
+        let current = brain.current + PetFeed(items: items, ignoring: PetSettings.shared.ignored).activities.filter { $0.state == .blocked }
+        for a in current where a.state == .waiting { lines.append(PetLine(what: "Needs you", detail: detail(a))) }
+        for a in current where a.state == .working {
+            let what = switch a.kind.flatMap(PetTool.init(rawValue:)) ?? .run {
+            case .write: "Writing"
+            case .read: "Reading"
+            case .run: "Running"
+            case .build: "Building"
+            case .deploy: "Deploying"
+            case .timer: "Timer running"
+            }
+            let helpers = a.helpers > 0 ? " with \(a.helpers) helper\(a.helpers == 1 ? "" : "s")" : ""
+            lines.append(PetLine(what: what + helpers, detail: detail(a)))
+        }
+        for a in current where a.state == .blocked { lines.append(PetLine(what: "Limit reached", detail: detail(a))) }
+        for a in current where a.state == .ambient {
+            lines.append(PetLine(what: a.kind == PetAmbience.coffee.rawValue ? "Keeping the Mac awake" : "Tracking time",
+                                 detail: detail(a)))
+        }
+        if brain.music { lines.append(PetLine(what: "Dancing", detail: "music is playing")) }
+        if lines.isEmpty {
+            lines.append(mood == .asleep ? PetLine(what: "Asleep", detail: "nothing for ten minutes")
+                                         : PetLine(what: "Idle", detail: "nothing going on"))
+        }
+        return lines
     }
 
     @objc private func screensChanged() {
@@ -358,6 +434,7 @@ final class PetController: NSObject {
     @objc private func hideForAnHour() {
         stopWalk()
         hiddenUntil = Date().addingTimeInterval(3_600)
+        bubble.hide()
         panel?.orderOut(nil)
     }
 

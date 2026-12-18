@@ -35,7 +35,7 @@ Ohm is a pixel-art pocket radio that floats above your windows and acts out what
 - **When something happens**: it waves with a "?" when something needs you, celebrates when work finishes, smokes when it fails, and holds up a message, an alarm clock or a bolt when one arrives. Fresh snow gets a beanie.
 - **In between**: it dances in headphones while the Now Playing widget has music on, shows a flat battery when a limit is used up, goes for short walks, and sleeps after ten quiet minutes. While Yield tracks your time a stopwatch runs beside it, and while Awake keeps your Mac up it has a coffee. Either keeps it up too.
 
-It needs no care. Drag it anywhere, and click it to open whatever it's reacting to. Right-click to choose which apps it reacts to, preview everything it does, or hide it for an hour. Its walks stay on the display you put it on; a zone (Settings, or right-click, then drag a box) keeps it to one part of one. It stays still with Reduce Motion on.
+It needs no care. Hover over it for a bubble that says what it's acting out and for which app. Drag it anywhere, and click it to open whatever it's reacting to. Right-click to choose which apps it reacts to, preview everything it does, or hide it for an hour. Its walks stay on the display you put it on; a zone (Settings, or right-click, then drag a box) keeps it to one part of one. It stays still with Reduce Motion on.
 
 Ohm listens to the same files as the notch. Claude Usage, GitHub Status, Vercel Status, Nordic Conditions, Yield and Awake publish an `activity` list that says what they're doing; for other apps Ohm goes by their alerts and countdowns. It started out in Claude Usage, and keeps the spot and zone it had there.
 
@@ -120,6 +120,7 @@ Notchbar/
     PetBrain.swift            Turns those into one mood at a time
     PetController.swift       Its window, walks, clicks and menu
     PetZone.swift             Keeping it to part of a display
+    PetBubble.swift           The bubble that says what it's doing, on hover
     OhmView.swift             The pixel art, drawn in code
     OhmDebug.swift            --ohm and --ohm-snapshot
 Notchbar.entitlements         Calendar access and Automation under the hardened runtime

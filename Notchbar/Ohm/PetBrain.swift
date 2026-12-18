@@ -132,6 +132,8 @@ final class PetBrain {
     private(set) var bigCelebration = false
     /// What a click should open: the thing waiting, or the one that just ended or arrived.
     private(set) var focusURL: URL?
+    /// The thing being acted out just now, if it is one thing: what failed, finished, arrived or is waiting.
+    @ObservationIgnored private(set) var focus: PetActivity?
     /// Set from the pet's menu to try a mood; nil follows the apps.
     var preview: PetScene?
 
@@ -261,6 +263,7 @@ final class PetBrain {
 
         if ![.idle, .asleep, .spent].contains(next) { lastActive = now }
         if focusURL != focus?.url { focusURL = focus?.url }
+        self.focus = focus
         guard next != mood else { return }
         let urgent = [.asking, .celebrating, .failed, .news].contains(next)
         guard urgent || now.timeIntervalSince(moodSince) >= Self.minimumHold else { return }
