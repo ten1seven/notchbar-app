@@ -3,6 +3,20 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.3</title>
+      <pubDate>Fri, 18 Dec 2026 07:43:45 -0700</pubDate>
+      <sparkle:version>14</sparkle:version>
+      <sparkle:shortVersionString>0.2.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Hover over Ohm for a speech bubble that says what it's acting out, and for which app: Building, Needs you, Tracking time and the rest.</li>
+          <li>The bubble is drawn in pixels like Ohm, and points at its antenna even near the edge of the screen.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.3/Notchbar.zip" length="1897110" type="application/octet-stream" sparkle:edSignature="KJFxit+lMd47TGmw1iVQ4/gHJHrGGnr3BgAkdS5U3oyuMkqsG+dEHQaSifO3twQrsFmZk5kHD0dEG1jWQZZGBg=="/>
+    </item>
+    <item>
       <title>Version 0.2.2</title>
       <pubDate>Thu, 17 Dec 2026 14:25:16 -0700</pubDate>
       <sparkle:version>13</sparkle:version>
