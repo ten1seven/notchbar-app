@@ -65,8 +65,8 @@ if [[ $DRY_RUN -eq 1 ]]; then
   echo "DRY RUN: building ${VERSION}. No git writes, no notarization."
 elif [[ -z "$VERSION" ]]; then
   die "No version given. Usage: scripts/release.sh 0.1.1   (current: $(current_version))"
-elif [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  die "Version must look like 0.1.1 (got: ${VERSION})"
+elif [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+  die "Version must look like 0.1.1 or 0.1.1.1 (got: ${VERSION})"
 fi
 
 # ------------------------------------------------------------- preflight
