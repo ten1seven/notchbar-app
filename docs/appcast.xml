@@ -3,6 +3,20 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.7</title>
+      <pubDate>Tue, 22 Dec 2026 08:49:45 -0700</pubDate>
+      <sparkle:version>18</sparkle:version>
+      <sparkle:shortVersionString>0.2.7</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Two new characters can stand in for Ohm: Static, a tabby cat that works at a little slate and curls up to sleep, and Lumen, a jellyfish that lights a tentacle for each thing under way. Pick one under Settings → Desktop Pet, or from the pet's right-click menu.</li>
+          <li>Amp, the alarm clock, has retired. If you had picked it, Ohm is back in its place.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.7/Notchbar.zip" length="1935055" type="application/octet-stream" sparkle:edSignature="POtBcIc65CFppLtJea/Tc+4gOw+UkiN3YFyCCmJXgJzE6nNm9HyNQ1BB71VqsSWdk6XbWaGo69DPFtCoL6pCDw=="/>
+    </item>
+    <item>
       <title>Version 0.2.6</title>
       <pubDate>Fri, 18 Dec 2026 15:26:49 -0700</pubDate>
       <sparkle:version>17</sparkle:version>
