@@ -1,12 +1,15 @@
-/// Who lives on the desktop. Each one acts out the same moods with the same props, and wears its face on a
-/// screen in the same spot, so only the body around it changes.
+/// Who lives on the desktop. Each one acts out the same moods with the same props. The
+/// gadgets wear their faces on a screen in the same spot, so only the body around it changes; the creatures
+/// are drawn in OhmCreatures.swift.
 enum PetCharacter: String, CaseIterable, Identifiable {
     /// A cream pocket radio with one antenna and a grille.
     case ohm
     /// A wood-cased television with rabbit ears.
     case volt
-    /// A round blue alarm clock with two bells.
-    case amp
+    /// Static, a grey tabby cat. (`static` is a Swift keyword.)
+    case fuzz = "static"
+    /// A jellyfish that glows from inside.
+    case lumen
 
     var id: String { rawValue }
 
@@ -14,7 +17,8 @@ enum PetCharacter: String, CaseIterable, Identifiable {
         switch self {
         case .ohm: return "Ohm"
         case .volt: return "Volt"
-        case .amp: return "Amp"
+        case .fuzz: return "Static"
+        case .lumen: return "Lumen"
         }
     }
 
@@ -23,7 +27,8 @@ enum PetCharacter: String, CaseIterable, Identifiable {
         switch self {
         case .ohm: return "a pocket radio"
         case .volt: return "a rabbit-eared television"
-        case .amp: return "an alarm clock"
+        case .fuzz: return "a tabby cat"
+        case .lumen: return "a glowing jellyfish"
         }
     }
 }

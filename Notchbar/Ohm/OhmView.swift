@@ -28,7 +28,7 @@ struct OhmPose {
 
 /// A small pixel canvas. Coordinates can be negative: the art was drawn on a 40×38 grid, and the margin
 /// around it holds helpers, hops and confetti.
-private struct Sprite {
+struct Sprite {
     static let width = 64, height = 48, marginX = 12, marginY = 8
     /// 0xRRGGBB, or nil where it's see-through.
     var pixels = [UInt32?](repeating: nil, count: width * height)
@@ -85,6 +85,13 @@ private struct Sprite {
         return moved
     }
 
+    /// Flipped left to right about the middle of the 40-wide grid.
+    func mirrored() -> Sprite {
+        var flipped = Sprite()
+        for y in Self.ys { for x in Self.xs { flipped[39 - x, y] = self[x, y] } }
+        return flipped
+    }
+
     mutating func add(_ other: Sprite) {
         for index in pixels.indices { if let color = other.pixels[index] { pixels[index] = color } }
     }
@@ -121,13 +128,14 @@ enum Ohm {
     /// The middle of the antenna, in view coordinates: what a speech bubble points at.
     static let antennaX = CGFloat(25 + Sprite.marginX) * pixel + pixel / 2
 
-    private static let ink: UInt32 = 0x1E2234, shell: UInt32 = 0xE8DCBE, shade: UInt32 = 0xB8A88E, shine: UInt32 = 0xFAF4E0
-    private static let steel: UInt32 = 0x626A84, glass: UInt32 = 0x243E46, darkGlass: UInt32 = 0x1C2C34
-    private static let mint: UInt32 = 0x80F0B0, faint: UInt32 = 0x54807A, gold: UInt32 = 0xFAC44E, red: UInt32 = 0xDE5454
-    private static let pink: UInt32 = 0xEC8492, sky: UInt32 = 0x84B4E8, lilac: UInt32 = 0xB49AE0, sleepy: UInt32 = 0x96A0C4
-    private static let smoke: UInt32 = 0x9AA0B4, snow: UInt32 = 0xF4F8FF, leaf: UInt32 = 0x2FA873, brew: UInt32 = 0x7A4A32, alarmGlass: UInt32 = 0x4A2430
+    static let ink: UInt32 = 0x1E2234, shell: UInt32 = 0xE8DCBE, shade: UInt32 = 0xB8A88E, shine: UInt32 = 0xFAF4E0
+    static let steel: UInt32 = 0x626A84, glass: UInt32 = 0x243E46, darkGlass: UInt32 = 0x1C2C34
+    static let glowArm: UInt32 = 0xA79BF5
+    static let mint: UInt32 = 0x80F0B0, faint: UInt32 = 0x54807A, gold: UInt32 = 0xFAC44E, red: UInt32 = 0xDE5454
+    static let pink: UInt32 = 0xEC8492, sky: UInt32 = 0x84B4E8, lilac: UInt32 = 0xB49AE0, sleepy: UInt32 = 0x96A0C4
+    static let smoke: UInt32 = 0x9AA0B4, snow: UInt32 = 0xF4F8FF, leaf: UInt32 = 0x2FA873, brew: UInt32 = 0x7A4A32, alarmGlass: UInt32 = 0x4A2430
 
-    private enum Eyes { case open, wide, working, shut, joy, crossed, none }
+    enum Eyes { case open, wide, working, shut, joy, crossed, none }
 
     static func draw(_ pose: OhmPose, at t: Double, in context: GraphicsContext) {
         guard let image = sprite(pose, frame: Int(t * framesPerSecond)).image() else { return }
@@ -143,28 +151,29 @@ enum Ohm {
     /// One frame at one image pixel per sprite pixel, for the desktop and the website's sprite sheet.
     static func image(_ pose: OhmPose, frame: Int) -> CGImage? { sprite(pose, frame: frame).image() }
 
-    private static func sprite(_ pose: OhmPose, frame: Int) -> Sprite {
-        var art = acted(pose, frame: frame)
+    static func sprite(_ pose: OhmPose, frame: Int) -> Sprite {
+        var art = pose.character == .fuzz ? cat(pose, frame: frame) : acted(pose, frame: frame)
         // After any shake or sway, which it takes no part in. Helpers stand in its place.
         if pose.tracking, pose.walking == 0, pose.mood != .helpers { stopwatch(&art, frame: frame) }
         return art
     }
 
-    private static func acted(_ pose: OhmPose, frame: Int) -> Sprite {
+    static func acted(_ pose: OhmPose, frame: Int) -> Sprite {
         let blink = frame % 34 == 0
         let poked = pose.sincePoke < 0.7
         let hop = pose.sincePoke < 0.5 ? Int((5 * sin(pose.sincePoke / 0.5 * .pi)).rounded()) : 0
         // More going on, quicker blinking.
         let beat = pose.sessions >= 3 ? 1 : pose.sessions == 2 ? 2 : 3
         let pulse = (frame / beat) % 2 == 1
+        let hand = pose.character == .lumen ? glowArm : steel
         var art = Sprite()
 
         if pose.walking != 0 {
             let step = (frame / 2) % 2
-            radio(&art, pose.character, dy: -step, leftArm: step, rightArm: 1 - step, feet: step == 0 ? (1, 0) : (0, 1))
-            face(&art, blink ? .shut : .open, dy: -step, look: pose.walking)
-            if pose.coffee { cup(&art, dy: -step, frame: frame) }
-            if pose.tracking { stopwatch(&art, frame: frame, carried: true, dy: -step) }
+            radio(&art, pose.character, frame: frame, dy: -step, leftArm: step, rightArm: 1 - step, feet: step == 0 ? (1, 0) : (0, 1))
+            face(&art, pose.character, blink ? .shut : .open, dy: -step, look: pose.walking)
+            if pose.coffee { cup(&art, dy: -step, frame: frame, hand: hand) }
+            if pose.tracking { stopwatch(&art, frame: frame, carried: true, dy: -step, hand: hand) }
             return art
         }
         switch pose.mood {
@@ -172,81 +181,77 @@ enum Ohm {
             let glance = [0, 0, 0, 1, 1, 0, 0, -1][(frame / 12) % 8]
             // A sip every ten seconds or so.
             let sip = pose.coffee && !poked && (40..<56).contains(frame % 80)
-            radio(&art, pose.character, dy: -hop, leftArm: poked ? -6 : 0, rightArm: sip ? -3 : poked && !pose.coffee ? -6 : 0)
-            face(&art, poked ? .joy : sip || blink ? .shut : .open, dy: -hop, look: sip ? 0 : glance)
-            if pose.coffee { cup(&art, dy: -hop, frame: frame, sip: sip) }
+            radio(&art, pose.character, frame: frame, dy: -hop, leftArm: poked ? -6 : 0, rightArm: sip ? -3 : poked && !pose.coffee ? -6 : 0)
+            face(&art, pose.character, poked ? .joy : sip || blink ? .shut : .open, dy: -hop, look: sip ? 0 : glance)
+            if pose.coffee { cup(&art, dy: -hop, frame: frame, sip: sip, hand: hand) }
         case .working, .helpers:
-            radio(&art, pose.character, dy: -hop, tip: pulse ? red : gold, leftArm: pulse ? -1 : 0, rightArm: pulse ? 0 : -1, lights: max(pose.sessions, 1))
-            face(&art, poked ? .joy : blink ? .shut : .working, dy: -hop)
+            radio(&art, pose.character, frame: frame, dy: -hop, tip: pulse ? red : gold, leftArm: pulse ? -1 : 0, rightArm: pulse ? 0 : -1, lights: max(pose.sessions, 1))
+            face(&art, pose.character, poked ? .joy : blink ? .shut : .working, dy: -hop)
             if !poked { readout(&art, tool: pose.tool, dy: -hop, frame: frame) }
             if pose.music { headphones(&art, dy: -hop) }
-            if pulse { waves(&art, dy: -hop) }
+            if pulse, pose.character != .lumen { waves(&art, dy: -hop) }
             // Helpers stand where these would go.
             if pose.mood == .working {
                 if pose.tool == .deploy { rocket(&art, frame: frame) }
                 if pose.tool == .timer { hourglass(&art, frame: frame) }
-                if pose.coffee, pose.tool != .deploy, pose.tool != .timer { cup(&art, dy: -hop + (pulse ? 0 : -1), frame: frame) }
+                if pose.coffee, pose.tool != .deploy, pose.tool != .timer { cup(&art, dy: -hop + (pulse ? 0 : -1), frame: frame, hand: hand) }
             }
             if pose.mood == .helpers { helpers(&art, count: pose.helpers, frame: frame) }
         case .asking:
             let wave = (frame / 2) % 2 == 0
-            radio(&art, pose.character, dy: -hop, tip: wave ? gold : red, rightArm: wave ? -8 : -6)
+            radio(&art, pose.character, frame: frame, dy: -hop, tip: wave ? gold : red, rightArm: wave ? -8 : -6)
             art.dots(gold, [(17, 17), (18, 16), (19, 16), (20, 16), (21, 16), (22, 17), (22, 18), (21, 19), (20, 20), (19, 21), (19, 22),
                             (18, 17), (21, 17), (21, 18), (20, 19), (20, 21), (20, 22), (19, 24), (20, 24), (19, 25), (20, 25)].map { ($0.0, $0.1 - hop) })
-            if wave { waves(&art, dy: -hop) }
+            if wave, pose.character != .lumen { waves(&art, dy: -hop) }
         case .celebrating:
             let bounce = [0, 2, 4, 5, 4, 2][frame % 6]
             let dy = -(pose.big ? bounce : (bounce + 1) / 2)
-            radio(&art, pose.character, dy: dy, leftArm: -7 + frame % 2, rightArm: -6 - frame % 2)
-            face(&art, .joy, dy: dy)
+            radio(&art, pose.character, frame: frame, dy: dy, leftArm: -7 + frame % 2, rightArm: -6 - frame % 2)
+            face(&art, pose.character, .joy, dy: dy)
             confetti(&art, big: pose.big, age: pose.age)
         case .failed:
             let blinkRed = (frame / 2) % 2 == 0
             // Hands to its head, a jolt, then smoke from the antenna.
-            radio(&art, pose.character, dy: -hop, tip: blinkRed ? red : steel, antenna: 2, leftArm: -7, rightArm: -7,
+            radio(&art, pose.character, frame: frame, dy: -hop, tip: blinkRed ? red : steel, antenna: 2, leftArm: -7, rightArm: -7,
                   lights: blinkRed ? 4 : 0, light: red, screen: alarmGlass)
-            face(&art, .crossed, dy: -hop, color: pink)
+            face(&art, pose.character, .crossed, dy: -hop, color: pink)
             puffs(&art, frame: frame)
             if pose.age < 1 { return art.shifted(frame % 2 == 0 ? -1 : 1) }
         case .news:
             let wave = (frame / 2) % 2 == 0
             switch pose.news {
             case .snow:
-                radio(&art, pose.character, dy: -hop, leftArm: wave ? -5 : -4, rightArm: wave ? -4 : -5)
-                face(&art, .joy, dy: -hop)
+                radio(&art, pose.character, frame: frame, dy: -hop, leftArm: wave ? -5 : -4, rightArm: wave ? -4 : -5)
+                face(&art, pose.character, .joy, dy: -hop)
                 beanie(&art, dy: -hop)
                 flakes(&art, frame: frame)
             case .alarm:
                 // The whole radio rings.
                 let ring = frame % 8 < 5
-                radio(&art, pose.character, dy: -hop, tip: ring && wave ? red : gold, leftArm: ring ? (wave ? -7 : -5) : -2, rightArm: ring ? (wave ? -5 : -7) : -2)
-                face(&art, .wide, dy: -hop)
+                radio(&art, pose.character, frame: frame, dy: -hop, tip: ring && wave ? red : gold, leftArm: ring ? (wave ? -7 : -5) : -2, rightArm: ring ? (wave ? -5 : -7) : -2)
+                face(&art, pose.character, .wide, dy: -hop)
                 if ring { art = art.shifted(wave ? -1 : 1) }
                 bubble(&art, .alarm, frame: frame, age: pose.age)
             case .plain, .message, .power:
-                radio(&art, pose.character, dy: -hop, tip: wave ? red : gold, leftArm: 0, rightArm: -6)
-                face(&art, blink ? .shut : pose.news == .plain ? .wide : .joy, dy: -hop)
+                radio(&art, pose.character, frame: frame, dy: -hop, tip: wave ? red : gold, leftArm: 0, rightArm: -6)
+                face(&art, pose.character, blink ? .shut : pose.news == .plain ? .wide : .joy, dy: -hop)
                 bubble(&art, pose.news, frame: frame, age: pose.age)
             }
         case .dancing:
             // A slow groove: one arm up, then the other, tapping a foot. It stays in place, so it doesn't pull the eye.
             let beat = (frame / 8) % 4
-            radio(&art, pose.character, dy: -hop, tip: beat % 2 == 0 ? pink : mint, leftArm: beat < 2 ? -6 : 0, rightArm: beat < 2 ? 0 : -6,
+            radio(&art, pose.character, frame: frame, dy: -hop, tip: beat % 2 == 0 ? pink : mint, leftArm: beat < 2 ? -6 : 0, rightArm: beat < 2 ? 0 : -6,
                   feet: beat % 2 == 0 ? (1, 0) : (0, 1), lights: [2, 4, 3, 1][(frame / 8) % 4])
-            face(&art, .joy, dy: -hop)
+            face(&art, pose.character, .joy, dy: -hop)
             headphones(&art, dy: -hop)
             notes(&art, frame: frame / 2)
         case .spent:
-            radio(&art, pose.character, dy: -hop, tip: steel, antenna: 5, leftArm: 2, rightArm: 2, screen: darkGlass)
-            // A flat battery, its last sliver blinking.
-            art.rect(14, 18 - hop, 11, 6, faint)
-            art.rect(15, 19 - hop, 9, 4, darkGlass)
-            art.rect(25, 20 - hop, 1, 2, faint)
-            if (frame / 4) % 2 == 0 { art.rect(16, 20 - hop, 2, 2, red) }
+            radio(&art, pose.character, frame: frame, dy: -hop, tip: steel, antenna: 5, leftArm: 2, rightArm: 2, screen: darkGlass)
+            battery(&art, dy: -hop, frame: frame)
         case .asleep:
             let breath = (frame / 12) % 2
-            radio(&art, pose.character, dy: -hop, antenna: 4 + breath, leftArm: 1 + breath, rightArm: 1 + breath, screen: darkGlass)
-            face(&art, .shut, dy: -hop, color: faint)
+            radio(&art, pose.character, frame: frame, dy: -hop, antenna: 4 + breath, leftArm: 1 + breath, rightArm: 1 + breath, screen: darkGlass)
+            face(&art, pose.character, .shut, dy: -hop, color: faint)
             let drift = (frame / 4) % 4
             letterZ(&art, 33, 9 - drift)
             if drift > 0 { letterZ(&art, 39, 4 - drift) }
@@ -257,7 +262,7 @@ enum Ohm {
     // MARK: Parts
 
     /// Draws one part with its own outline, so parts in front stay separate from those behind.
-    private static func part(_ art: inout Sprite, _ draw: (inout Sprite) -> Void) {
+    static func part(_ art: inout Sprite, _ draw: (inout Sprite) -> Void) {
         var piece = Sprite()
         draw(&piece)
         piece.outline(ink)
@@ -267,7 +272,7 @@ enum Ohm {
     /// Everything but the face, for whichever character is out. Arms and the antenna take offsets, positive being lower.
     /// Every body keeps the screen in the same place, and something to blink at the top near x 25, where a
     /// speech bubble points.
-    private static func radio(_ art: inout Sprite, _ character: PetCharacter, dy: Int, tip: UInt32 = gold, antenna: Int = 0,
+    static func radio(_ art: inout Sprite, _ character: PetCharacter, frame: Int, dy: Int, tip: UInt32 = gold, antenna: Int = 0,
                               leftArm: Int = 0, rightArm: Int = 0, feet: (Int, Int) = (0, 0), lights: Int = 0, light: UInt32 = leaf,
                               screen: UInt32 = glass) {
         switch character {
@@ -275,15 +280,18 @@ enum Ohm {
             pocketRadio(&art, dy: dy, tip: tip, antenna: antenna, leftArm: leftArm, rightArm: rightArm, feet: feet, lights: lights, light: light)
         case .volt:
             television(&art, dy: dy, tip: tip, antenna: antenna, leftArm: leftArm, rightArm: rightArm, feet: feet, lights: lights, light: light)
-        case .amp:
-            alarmClock(&art, dy: dy, tip: tip, antenna: antenna, leftArm: leftArm, rightArm: rightArm, feet: feet, lights: lights, light: light)
+        case .lumen:
+            // Its glow shows through its skin: no screen.
+            return jellyfish(&art, frame: frame, dy: dy, tip: tip, sag: antenna, leftArm: leftArm, rightArm: rightArm, feet: feet,
+                             lights: lights, light: light, screen: screen)
+        case .fuzz: return // Has poses of its own.
         }
         art.rect(12, 15 + dy, 16, 12, screen)
         art.rect(11, 16 + dy, 18, 10, screen)
     }
 
     /// Ohm: a cream pocket radio with one antenna. The grille doubles as a count of what's being worked on.
-    private static func pocketRadio(_ art: inout Sprite, dy: Int, tip: UInt32, antenna: Int, leftArm: Int, rightArm: Int,
+    static func pocketRadio(_ art: inout Sprite, dy: Int, tip: UInt32, antenna: Int, leftArm: Int, rightArm: Int,
                                     feet: (Int, Int), lights: Int, light: UInt32) {
         part(&art) { $0.rect(14, 34 + dy - feet.0, 3, 2, steel) }
         part(&art) { $0.rect(23, 34 + dy - feet.1, 3, 2, steel) }
@@ -303,12 +311,11 @@ enum Ohm {
         art.rect(25, 29 + dy, 3, 3, red)
     }
 
-    private static let wood: UInt32 = 0xC98B5A, darkWood: UInt32 = 0x9A6540, paleWood: UInt32 = 0xE3AE7E, bezel: UInt32 = 0xF2E6C8
-    private static let enamel: UInt32 = 0x8FB3E8, darkEnamel: UInt32 = 0x5F82C0, paleEnamel: UInt32 = 0xC4DAF8
+    static let wood: UInt32 = 0xC98B5A, darkWood: UInt32 = 0x9A6540, paleWood: UInt32 = 0xE3AE7E, bezel: UInt32 = 0xF2E6C8
 
     /// Volt: a wood-cased television on splayed legs, with rabbit ears. The right ear's tip blinks; the lamps
     /// under the screen count what's being worked on, beside two knobs.
-    private static func television(_ art: inout Sprite, dy: Int, tip: UInt32, antenna: Int, leftArm: Int, rightArm: Int,
+    static func television(_ art: inout Sprite, dy: Int, tip: UInt32, antenna: Int, leftArm: Int, rightArm: Int,
                                    feet: (Int, Int), lights: Int, light: UInt32) {
         part(&art) {
             $0.rect(12, 34 + dy - feet.0, 2, 2, steel)
@@ -344,43 +351,8 @@ enum Ohm {
         art.dots(darkWood, [(8, 20), (8, 21), (31, 24), (31, 25), (16, 32), (17, 32), (22, 32)].map { ($0.0, $0.1 + dy) })
     }
 
-    /// Amp: a round blue alarm clock with two bells. The knob on the right bell blinks; the dots under the
-    /// screen count what's being worked on.
-    private static func alarmClock(_ art: inout Sprite, dy: Int, tip: UInt32, antenna: Int, leftArm: Int, rightArm: Int,
-                                   feet: (Int, Int), lights: Int, light: UInt32) {
-        part(&art) {
-            $0.rect(12, 34 + dy - feet.0, 3, 1, gold)
-            $0.rect(11, 35 + dy - feet.0, 2, 1, gold)
-        }
-        part(&art) {
-            $0.rect(25, 34 + dy - feet.1, 3, 1, gold)
-            $0.rect(27, 35 + dy - feet.1, 2, 1, gold)
-        }
-        part(&art) { $0.rect(4, 22 + dy + leftArm, 3, 7, steel) }
-        part(&art) { $0.rect(33, 22 + dy + rightArm, 3, 7, steel) }
-        // The bells, and the knobs on top: the right one blinks, and sinks as the antenna offset grows.
-        let knob = min(antenna, 3)
-        part(&art) {
-            for (x, rows) in [(11, [(1, 4), (0, 6), (0, 6), (0, 6)]), (23, [(1, 4), (0, 6), (0, 6), (0, 6)])] {
-                for (row, span) in rows.enumerated() { $0.rect(x + span.0, 7 + row + dy, span.1, 1, gold) }
-            }
-        }
-        part(&art) { $0.rect(13, 5 + dy, 2, 2, steel) }
-        part(&art) { $0.rect(24, 3 + dy + knob, 3, 3, tip) }
-        part(&art) {
-            for row in 0..<23 {
-                let insets = [4, 2, 1, 1]
-                let inset = insets[safe: row] ?? insets[safe: 22 - row] ?? 0
-                $0.rect(8 + inset, 11 + row + dy, 24 - inset * 2, 1, row == 0 ? paleEnamel : row >= 21 ? darkEnamel : enamel)
-            }
-        }
-        // A rim round the screen, like a clock face's.
-        art.rect(11, 14 + dy, 18, 14, paleEnamel)
-        art.rect(10, 15 + dy, 20, 12, paleEnamel)
-        for dot in 0..<4 { art.rect(14 + dot * 3, 30 + dy, 2, 2, dot < lights ? light : darkEnamel) }
-    }
-
-    private static func face(_ art: inout Sprite, _ eyes: Eyes, dy: Int, look: Int = 0, color: UInt32 = mint) {
+    static func face(_ art: inout Sprite, _ character: PetCharacter, _ eyes: Eyes, dy: Int, look: Int = 0, color: UInt32 = mint) {
+        if character == .lumen, eyes == .open { return glowingFace(&art, dy: dy, look: look, shine: true) }
         for x in [15 + look, 23 + look] {
             switch eyes {
             case .open: art.rect(x, 19 + dy, 2, 3, color)
@@ -405,8 +377,16 @@ enum Ohm {
         }
     }
 
+    /// Flat, its last sliver blinking.
+    static func battery(_ art: inout Sprite, dy: Int, frame: Int) {
+        art.rect(14, 18 + dy, 11, 6, faint)
+        art.rect(15, 19 + dy, 9, 4, darkGlass)
+        art.rect(25, 20 + dy, 1, 2, faint)
+        if (frame / 4) % 2 == 0 { art.rect(16, 20 + dy, 2, 2, red) }
+    }
+
     /// What the step looks like on the lower half of the screen.
-    private static func readout(_ art: inout Sprite, tool: PetTool, dy: Int, frame: Int) {
+    static func readout(_ art: inout Sprite, tool: PetTool, dy: Int, frame: Int) {
         switch tool {
         case .write:
             // Two lines being typed, then cleared.
@@ -449,13 +429,13 @@ enum Ohm {
         }
     }
 
-    private static func waves(_ art: inout Sprite, dy: Int) {
+    static func waves(_ art: inout Sprite, dy: Int) {
         art.dots(gold, [(29, 3), (30, 4), (29, 5), (21, 3), (20, 4), (21, 5), (32, 1), (33, 2), (34, 4), (33, 6), (32, 7),
                         (18, 1), (17, 2), (16, 4), (17, 6), (18, 7)].map { ($0.0, $0.1 + dy) })
     }
 
     /// Up to four tiny radios, one per subagent.
-    private static func helpers(_ art: inout Sprite, count: Int, frame: Int) {
+    static func helpers(_ art: inout Sprite, count: Int, frame: Int) {
         let spots: [(Int, UInt32)] = [(-4, sky), (39, pink), (-11, gold), (46, lilac)]
         for (index, spot) in spots.prefix(max(0, count)).enumerated() {
             let up = (frame / 2 + index) % 2
@@ -473,7 +453,7 @@ enum Ohm {
     // MARK: Props
 
     /// A mug held out by its handle, or at Ohm's mouth for a sip. The handle is always on the hand's side.
-    private static func cup(_ art: inout Sprite, dy: Int, frame: Int, sip: Bool = false) {
+    static func cup(_ art: inout Sprite, dy: Int, frame: Int, sip: Bool = false, held: Bool = true, hand: UInt32 = steel) {
         let x = sip ? 17 : 39, y = (sip ? 22 : 21) + dy
         let handle = sip ? x + 6 : x - 2
         part(&art) {
@@ -485,7 +465,7 @@ enum Ohm {
         art.rect(x, y, 6, 1, brew)
         art.rect(x, y + 3, 6, 1, pink)
         // The hand through the handle: reaching across for a sip, or just out to the side.
-        if sip { part(&art) { $0.rect(handle + 1, y + 1, 10, 3, steel) } } else { part(&art) { $0.rect(33, y + 1, 5, 3, steel) } }
+        if sip { part(&art) { $0.rect(handle + 1, y + 1, 10, 3, hand) } } else if held { part(&art) { $0.rect(33, y + 1, 5, 3, hand) } }
         guard !sip else { return }
         // Steam, curling.
         let curl = (frame / 4) % 2
@@ -495,7 +475,7 @@ enum Ohm {
     }
 
     /// Climbs past Ohm's right side and off the top, every three seconds.
-    private static func rocket(_ art: inout Sprite, frame: Int) {
+    static func rocket(_ art: inout Sprite, frame: Int) {
         let t = frame % 24
         // Rumbles on the ground, then goes.
         let y = t < 6 ? 28 : 28 - (t - 5) * (t - 5) / 5
@@ -520,7 +500,7 @@ enum Ohm {
     }
 
     /// Runs for two seconds, then turns over.
-    private static func hourglass(_ art: inout Sprite, frame: Int) {
+    static func hourglass(_ art: inout Sprite, frame: Int) {
         let t = frame % 24, x = 39, y = 25
         if t >= 21 {
             // On its side, half way round.
@@ -552,9 +532,13 @@ enum Ohm {
 
     /// Stands on the ground to Ohm's left, the hand going round once every eight seconds. Ohm carries it
     /// on a walk.
-    private static func stopwatch(_ art: inout Sprite, frame: Int, carried: Bool = false, dy: Int = 0) {
-        let x = -3, y = carried ? 24 + dy : 31
-        if carried { part(&art) { $0.rect(2, y - 1, 5, 3, steel) } }
+    static func stopwatch(_ art: inout Sprite, frame: Int, carried: Bool = false, dy: Int = 0, hand arm: UInt32 = steel) {
+        let y = carried ? 24 + dy : 31
+        if carried { part(&art) { $0.rect(2, y - 1, 5, 3, arm) } }
+        stopwatch(&art, frame: frame, x: -3, y: y)
+    }
+
+    static func stopwatch(_ art: inout Sprite, frame: Int, x: Int, y: Int) {
         part(&art) {
             $0.rect(x - 1, y - 7, 3, 1, red)
             $0.rect(x, y - 6, 1, 1, gold)
@@ -570,7 +554,7 @@ enum Ohm {
         art[x + hand.0 * 2, y + hand.1 * 2] = red
     }
 
-    private static func puffs(_ art: inout Sprite, frame: Int) {
+    static func puffs(_ art: inout Sprite, frame: Int) {
         for puff in 0..<3 {
             let t = (frame + puff * 5) % 15
             let x = 25 + [0, 1, 2, 2, 1][t / 3] + puff, y = 4 - t * 4 / 5, size = 1 + t / 5
@@ -578,8 +562,8 @@ enum Ohm {
         }
     }
 
-    /// A speech bubble by Ohm's raised hand, with what the news is.
-    private static func bubble(_ art: inout Sprite, _ news: PetNews, frame: Int, age: Double) {
+    /// A speech bubble by Ohm's raised hand, with what the news is, or a question mark for nil.
+    static func bubble(_ art: inout Sprite, _ news: PetNews?, frame: Int, age: Double) {
         let bob = (frame / 4) % 2, x = 35, y = 1 - bob
         // Pops open: a speck first.
         guard age > 0.2 else { return part(&art) { $0.rect(x + 3, y + 6, 4, 4, snow) } }
@@ -590,6 +574,11 @@ enum Ohm {
             $0.rect(x, y + 13, 2, 1, snow)
         }
         switch news {
+        case nil:
+            for (row, span) in [(4, 6), (3, 3), (9, 3), (9, 3), (7, 4), (6, 3), (6, 2), (0, 0), (6, 2), (6, 2)].enumerated() {
+                art.rect(x + span.0 + (row == 0 ? 1 : 0), y + 1 + row, span.1, 1, 0xE8A020)
+            }
+            art.rect(x + 9, y + 2, 2, 1, 0xE8A020)
         case .plain, .snow:
             art.rect(x + 6, y + 2, 3, 5, red)
             art.rect(x + 6, y + 8, 3, 2, red)
@@ -614,7 +603,7 @@ enum Ohm {
         }
     }
 
-    private static func headphones(_ art: inout Sprite, dy: Int) {
+    static func headphones(_ art: inout Sprite, dy: Int) {
         part(&art) {
             $0.rect(12, 8 + dy, 16, 2, lilac)
             $0.rect(9, 9 + dy, 4, 2, lilac)
@@ -628,7 +617,7 @@ enum Ohm {
     }
 
     /// Notes drifting up either side.
-    private static func notes(_ art: inout Sprite, frame: Int) {
+    static func notes(_ art: inout Sprite, frame: Int) {
         for (index, start) in [(0, 0), (1, 12), (2, 18), (3, 6)] {
             let t = (frame + start) % 24
             let x = [38, -9, 45, -5][index] + [0, 1, 1, 0][(t / 3) % 4], y = 22 - t
@@ -641,7 +630,7 @@ enum Ohm {
         }
     }
 
-    private static func beanie(_ art: inout Sprite, dy: Int) {
+    static func beanie(_ art: inout Sprite, dy: Int) {
         part(&art) {
             $0.rect(13, 5 + dy, 14, 2, red)
             $0.rect(11, 7 + dy, 18, 4, red)
@@ -653,7 +642,7 @@ enum Ohm {
     }
 
     /// Falling all round, and settled at Ohm's feet.
-    private static func flakes(_ art: inout Sprite, frame: Int) {
+    static func flakes(_ art: inout Sprite, frame: Int) {
         for index in 0..<18 {
             let y = (index * 17 + frame * 2) % 48 - 8
             let x = (index * 29 + (frame / 4 + index) % 3) % 62 - 11
@@ -664,11 +653,11 @@ enum Ohm {
         for x in 2..<38 where art[x, 36] == nil && x % 7 != 0 { art[x, 36] = snow }
     }
 
-    private static func letterZ(_ art: inout Sprite, _ x: Int, _ y: Int) {
+    static func letterZ(_ art: inout Sprite, _ x: Int, _ y: Int) {
         art.dots(sleepy, [(x, y), (x + 1, y), (x + 2, y), (x + 3, y), (x + 2, y + 1), (x + 1, y + 2), (x, y + 3), (x + 1, y + 3), (x + 2, y + 3), (x + 3, y + 3)])
     }
 
-    private static func confetti(_ art: inout Sprite, big: Bool, age: Double) {
+    static func confetti(_ art: inout Sprite, big: Bool, age: Double) {
         let colors = [pink, gold, mint, sky]
         for index in 0..<(big ? 28 : 14) {
             let x = (index * 23 + index * index * 5) % 62 - 12
@@ -777,6 +766,6 @@ class OhmView: NSView {
     }
 }
 
-private extension Array {
+extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }
