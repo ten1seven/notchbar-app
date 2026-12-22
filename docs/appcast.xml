@@ -3,6 +3,19 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.7.1</title>
+      <pubDate>Tue, 22 Dec 2026 09:25:26 -0700</pubDate>
+      <sparkle:version>19</sparkle:version>
+      <sparkle:shortVersionString>0.2.7.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Static is now an orange tabby, with green eyes.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.7.1/Notchbar.zip" length="1935059" type="application/octet-stream" sparkle:edSignature="AqosXAGc3ACnfxmUp6MKcp4nAw0GNImepaqAaMVIro6ozRFEIIhmLJGlDyCDpboilVwgknDpOwqLnIRuxFBNAQ=="/>
+    </item>
+    <item>
       <title>Version 0.2.7</title>
       <pubDate>Tue, 22 Dec 2026 08:49:45 -0700</pubDate>
       <sparkle:version>18</sparkle:version>
