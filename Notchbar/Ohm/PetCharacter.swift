@@ -6,7 +6,7 @@ enum PetCharacter: String, CaseIterable, Identifiable {
     case ohm
     /// A wood-cased television with rabbit ears.
     case volt
-    /// Static, a grey tabby cat. (`static` is a Swift keyword.)
+    /// Static, an orange tabby cat. (`static` is a Swift keyword.)
     case fuzz = "static"
     /// A jellyfish that glows from inside.
     case lumen
@@ -27,7 +27,7 @@ enum PetCharacter: String, CaseIterable, Identifiable {
         switch self {
         case .ohm: return "a pocket radio"
         case .volt: return "a rabbit-eared television"
-        case .fuzz: return "a tabby cat"
+        case .fuzz: return "an orange tabby cat"
         case .lumen: return "a glowing jellyfish"
         }
     }

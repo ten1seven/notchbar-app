@@ -62,11 +62,11 @@ extension Ohm {
 
     // MARK: Static
 
-    private static let fur: UInt32 = 0x9298B4, stripe: UInt32 = 0x656B8A, paleFur: UInt32 = 0xB9BED4
+    private static let fur: UInt32 = 0xF2A154, stripe: UInt32 = 0xCB6B2C, paleFur: UInt32 = 0xFFCB8E, iris: UInt32 = 0x9BE07A
 
     private enum Ears { case up, flat }
 
-    /// Static: a grey tabby. It works at a little slate, walks on four legs and curls up to sleep.
+    /// Static: an orange tabby. It works at a little slate, walks on four legs and curls up to sleep.
     static func cat(_ pose: OhmPose, frame: Int) -> Sprite {
         let blink = frame % 34 == 0
         let poked = pose.sincePoke < 0.7
@@ -243,7 +243,7 @@ extension Ohm {
         case .open, .working, .wide:
             // Slit pupils, wide with surprise, and looking down at work.
             let tall = eyes == .wide ? 5 : 4
-            both(&art, 11, 17 - tall, 4, tall, gold)
+            both(&art, 11, 17 - tall, 4, tall, iris)
             let down = eyes == .working ? 1 : 0
             for x in [12, 26] { art.rect(x + look + dx, 17 - tall + down + dy, 2, tall - down, ink) }
             for x in [12, 26] { art[x + look + dx, 17 - tall + down + dy] = snow }
