@@ -259,14 +259,26 @@
   .app b { display: block; font: 650 16px var(--round); }
   .app span { color: var(--muted); font-size: 14px; }
 
-  /* Ohm: docs/img/ohm.png is 24 frames of 64×48 per scene, one scene per row, rendered by --ohm-snapshot. */
-  .pals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 46px; }
+  /* Ohm and friends: docs/img/ohm.png, volt.png and so on are 24 frames of 64×48 per scene, one scene per row,
+     rendered by --ohm-snapshot. */
+  .casting { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 46px 0 0; padding: 0; border: 0; min-width: 0; }
+  .casting legend { padding: 0; margin-bottom: 14px; font: 650 16px var(--round); }
+  .cast { position: relative; display: block; cursor: pointer; text-align: center; border: 1px solid var(--line); border-radius: 18px; padding: 10px 14px 18px; background: var(--card); transition: border-color .2s, background .2s; }
+  .cast:hover { border-color: rgba(123,108,240,.45); }
+  .cast:has(:checked) { border-color: var(--violet-hi); background: rgba(123,108,240,.16); }
+  .cast:has(:focus-visible) { outline: 2px solid var(--violet-hi); outline-offset: 3px; }
+  .cast input { position: absolute; opacity: 0; pointer-events: none; }
+  .cast b { display: block; font: 650 16px var(--round); }
+  .cast .what { color: var(--muted); font-size: 14px; }
+  /* The Tracking Time row, cropped to leave the stopwatch out. */
+  .portrait { display: block; width: 72px; height: 96px; margin: 0 auto 8px; image-rendering: pixelated; background: var(--sheet) -28px -1152px / 3072px 1536px no-repeat; }
+  .pals { --sheet: url(img/ohm.png); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
   .pal { border: 1px solid var(--line); border-radius: 18px; padding: 14px 20px 20px; background: var(--card); }
   .pal b { display: block; font: 650 16px var(--round); }
   .pal .what { color: var(--muted); font-size: 14px; }
   .ohm {
     display: block; width: 192px; height: 144px; margin: 0 auto 12px; image-rendering: pixelated;
-    background: url(img/ohm.png) 0 calc(var(--row) * -144px) / 4608px 2304px no-repeat;
+    background: var(--sheet) 0 calc(var(--row) * -144px) / 4608px 2304px no-repeat;
     animation: ohm 3s steps(24) infinite;
   }
   @keyframes ohm { to { background-position-x: -4608px; } }
@@ -294,7 +306,7 @@
     .sizes { grid-template-columns: 1fr 1fr; }
     .sizes div:nth-child(2) { border-right: none; }
     .sizes div:nth-child(n+3) { border-top: 1px solid var(--line); }
-    .apps, .pals, .apps.five { grid-template-columns: 1fr 1fr; }
+    .apps, .pals, .casting, .apps.five { grid-template-columns: 1fr 1fr; }
     .apps.five .app, .apps.five .app:nth-child(n+4) { grid-column: auto; }
     .apps.five .app:last-child { grid-column: 1 / -1; }
     .menubar .opt { display: none; }
@@ -443,27 +455,34 @@
 
 <section id="ohm">
   <p class="kicker reveal">Company for your desktop</p>
-  <h2 class="reveal">This is Ohm.</h2>
+  <h2 class="reveal">This is Ohm. And friends.</h2>
   <p class="sub reveal">A pocket radio that lives on your desktop and acts out what your apps are up to, so you can tell what's going on without opening anything. No feeding, no chores: it just keeps you company.</p>
-  <div class="pals">
-    <div class="pal reveal"><span class="ohm" style="--row:0" aria-hidden="true"></span><b>Writing</b><span class="what">Typing away. Reading and running have their own screens too.</span></div>
+  <fieldset class="casting reveal">
+    <legend>Pick who keeps you company</legend>
+    <label class="cast"><input type="radio" name="cast" value="ohm" checked><span class="portrait" style="--sheet:url(img/ohm.png)" aria-hidden="true"></span><b>Ohm</b><span class="what">The original pocket radio</span></label>
+    <label class="cast"><input type="radio" name="cast" value="volt"><span class="portrait" style="--sheet:url(img/volt.png)" aria-hidden="true"></span><b>Volt</b><span class="what">A rabbit-eared television</span></label>
+    <label class="cast"><input type="radio" name="cast" value="static"><span class="portrait" style="--sheet:url(img/static.png)" aria-hidden="true"></span><b>Static</b><span class="what">An orange tabby with a job</span></label>
+    <label class="cast"><input type="radio" name="cast" value="lumen"><span class="portrait" style="--sheet:url(img/lumen.png)" aria-hidden="true"></span><b>Lumen</b><span class="what">A jellyfish that glows as it works</span></label>
+  </fieldset>
+  <div class="pals" id="pals">
+    <div class="pal reveal"><span class="ohm" style="--row:0" aria-hidden="true"></span><b>Writing</b><span class="what">Typing away. Reading and running look different too.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:1" aria-hidden="true"></span><b>Building</b><span class="what">CI is running, brick by brick.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:2" aria-hidden="true"></span><b>Deploying</b><span class="what">Something's on its way out the door.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:3" aria-hidden="true"></span><b>Timing</b><span class="what">A countdown is running.</span></div>
-    <div class="pal reveal"><span class="ohm" style="--row:4" aria-hidden="true"></span><b>Bringing in helpers</b><span class="what">A tiny radio for each Claude Code subagent.</span></div>
+    <div class="pal reveal"><span class="ohm" style="--row:4" aria-hidden="true"></span><b>Bringing in helpers</b><span class="what"><span data-pal="helper">A tiny radio</span> for each Claude Code subagent.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:5" aria-hidden="true"></span><b>Something needs you</b><span class="what">A session asked a question or has a plan to approve.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:6" aria-hidden="true"></span><b>Finished</b><span class="what">The build passed, or a long turn ended.</span></div>
-    <div class="pal reveal"><span class="ohm" style="--row:7" aria-hidden="true"></span><b>Something failed</b><span class="what">Checks went red. Click Ohm to see which.</span></div>
+    <div class="pal reveal"><span class="ohm" style="--row:7" aria-hidden="true"></span><b>Something failed</b><span class="what">Checks went red. Click <span data-pal="name">Ohm</span> to see which.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:8" aria-hidden="true"></span><b>New message</b><span class="what">Texts, or a request for your review.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:9" aria-hidden="true"></span><b>Fresh snow</b><span class="what">Beanie on.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:10" aria-hidden="true"></span><b>Dancing</b><span class="what">Music's playing and there's nothing better to do.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:11" aria-hidden="true"></span><b>Limit reached</b><span class="what">Flat battery until the reset.</span></div>
-    <div class="pal reveal"><span class="ohm" style="--row:12" aria-hidden="true"></span><b>Tracking time</b><span class="what">A stopwatch runs beside Ohm while your timer does.</span></div>
-    <div class="pal reveal"><span class="ohm" style="--row:13" aria-hidden="true"></span><b>Having a coffee</b><span class="what">Your Mac is being kept awake, so Ohm stays up too.</span></div>
+    <div class="pal reveal"><span class="ohm" style="--row:12" aria-hidden="true"></span><b>Tracking time</b><span class="what">A stopwatch runs beside <span data-pal="name">Ohm</span> while your timer does.</span></div>
+    <div class="pal reveal"><span class="ohm" style="--row:13" aria-hidden="true"></span><b>Having a coffee</b><span class="what">Your Mac is being kept awake, so <span data-pal="name">Ohm</span> stays up too.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:14" aria-hidden="true"></span><b>Time's up</b><span class="what">A timer ended, or a meeting's about to start.</span></div>
     <div class="pal reveal"><span class="ohm" style="--row:15" aria-hidden="true"></span><b>Asleep</b><span class="what">After ten quiet minutes.</span></div>
   </div>
-  <p class="pals-note reveal">Off until you want it: turn on “Show Ohm on the desktop” in Settings. Drag it anywhere, or right-click to choose which apps it reacts to. It works on any display, notch or not.</p>
+  <p class="pals-note reveal">Off until you want it: turn on “Show Ohm on the desktop” in Settings, and choose a character there. Drag it anywhere, or right-click to switch characters or choose which apps it reacts to. It works on any display, notch or not.</p>
 </section>
 
 <section id="publish">
@@ -585,6 +604,23 @@ const G = {
 document.querySelectorAll('[data-g]').forEach(el => {
   const tints = { timer: '#fff', eye: '#fff', snow: 'var(--cyan)', git: '#fff', tri: 'var(--orange)', bot: 'var(--green)', meili: 'var(--green)', clock: '#fff', cal: '#ff6961', check: '#4ea1ff', note: '#f6a23a', batt: 'var(--green)', bubble: 'var(--green)' };
   el.innerHTML = G[el.dataset.g](tints[el.dataset.g]);
+});
+
+// ---------- who's acting out the moods ----------
+const CAST = {
+  ohm: { name: 'Ohm', helper: 'A tiny radio' },
+  volt: { name: 'Volt', helper: 'A tiny radio' },
+  static: { name: 'Static', helper: 'A kitten' },
+  lumen: { name: 'Lumen', helper: 'A tiny radio' },
+};
+function castAs(id) {
+  $('pals').style.setProperty('--sheet', `url(img/${id}.png)`);
+  document.querySelectorAll('[data-pal]').forEach(el => { el.textContent = CAST[id][el.dataset.pal]; });
+}
+document.querySelectorAll('input[name=cast]').forEach(input => {
+  input.addEventListener('change', () => castAs(input.value));
+  // The browser may bring back an earlier choice on reload.
+  if (input.checked) castAs(input.value);
 });
 
 // ---------- pretend published items ----------

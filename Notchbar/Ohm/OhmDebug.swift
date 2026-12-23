@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// - `--ohm-snapshot <folder>` draws everything Ohm does to `ohm-scenes.png` (and the other characters to
-///   `volt-scenes.png` and so on), and the website's animated sprite sheet (`docs/img/ohm.png`) to `ohm.png`,
-///   then quits.
+///   `volt-scenes.png` and so on), and the website's animated sprite sheets (`docs/img/ohm.png` and so on)
+///   to `ohm.png` and so on, then quits.
 /// - `--ohm` runs Ohm without the notch, next to an installed copy of Notchbar. Add `--items <folder>` to
 ///   follow published files from another folder.
 @MainActor
@@ -94,19 +94,22 @@ enum OhmDebug {
                       "New Message", "Fresh Snow", "Dancing", "Limit Reached", "Tracking Time", "Having a Coffee", "Time's Up", "Asleep"]
         let rows = labels.compactMap { label in PetScene.all.first { $0.label == label } }
         let columns = 24, width = Int(Ohm.size.width / Ohm.pixel), height = Int(Ohm.size.height / Ohm.pixel)
-        guard let context = CGContext(data: nil, width: columns * width, height: rows.count * height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
-        for (row, scene) in rows.enumerated() {
-            for column in 0..<columns {
-                var pose = pose(scene)
-                pose.big = scene.mood == .celebrating
-                // Past the opening jolt or pop, which shouldn't repeat every loop. Confetti is the exception.
-                pose.age = Double(column) / Ohm.framesPerSecond + (scene.mood == .celebrating ? 0 : 1)
-                guard let image = Ohm.image(pose, frame: column + (scene.coffee ? 35 : 1)) else { continue }
-                context.draw(image, in: CGRect(x: column * width, y: (rows.count - 1 - row) * height, width: width, height: height))
+        for character in PetCharacter.allCases {
+            guard let context = CGContext(data: nil, width: columns * width, height: rows.count * height, bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            for (row, scene) in rows.enumerated() {
+                for column in 0..<columns {
+                    var pose = pose(scene)
+                    pose.character = character
+                    pose.big = scene.mood == .celebrating
+                    // Past the opening jolt or pop, which shouldn't repeat every loop. Confetti is the exception.
+                    pose.age = Double(column) / Ohm.framesPerSecond + (scene.mood == .celebrating ? 0 : 1)
+                    guard let image = Ohm.image(pose, frame: column + (scene.coffee ? 35 : 1)) else { continue }
+                    context.draw(image, in: CGRect(x: column * width, y: (rows.count - 1 - row) * height, width: width, height: height))
+                }
             }
+            if let image = context.makeImage() { write(image, to: folder.appendingPathComponent("\(character.rawValue).png")) }
         }
-        if let image = context.makeImage() { write(image, to: folder.appendingPathComponent("ohm.png")) }
     }
 
     private static func write(_ image: CGImage, to url: URL) {

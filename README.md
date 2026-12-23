@@ -78,7 +78,7 @@ Run the app with `--snapshot <folder>` to render each state to PNG files and wri
 open -n -W build/Build/Products/Debug/Notchbar.app --args --snapshot /tmp/notchbar-snap
 ```
 
-`--ohm-snapshot <folder>` draws everything Ohm does, and the website's sprite sheet (`ohm.png`, which goes in `docs/img/`). `--ohm` runs Ohm without the notch, next to an installed copy; `--items <folder>` works with it too.
+`--ohm-snapshot <folder>` draws everything each character does, and the website's sprite sheets (`ohm.png`, `volt.png` and so on, which go in `docs/img/`). `--ohm` runs Ohm without the notch, next to an installed copy; `--items <folder>` works with it too.
 
 Placement decisions for the items beside the notch are logged:
 
