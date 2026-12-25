@@ -31,7 +31,7 @@ Widgets are made inside Notchbar and behave like published items. Each is off un
 
 Ohm is a pixel-art pocket radio that floats above your windows and acts out what your apps are up to. It's off until switched on in Settings, and works on any display, with or without a notch.
 
-Ohm has friends who can stand in for it: Volt, a rabbit-eared television; Static, an orange tabby cat; and Lumen, a glowing jellyfish. Pick one under Settings → Desktop Pet, or from the pet's right-click menu. They act out everything Ohm does, each in its own way: Static works at a little slate and curls up to sleep, and Lumen lights a tentacle for each thing under way.
+Ohm has friends who can stand in for it: Volt, a rabbit-eared television; Static, an orange tabby cat; and Lumen, a glowing jellyfish. Pick one under Settings → Desktop Pet, or from the pet's right-click menu. They act out everything Ohm does, each in its own way: Static works on a laptop and curls up to sleep, and Lumen lights a tentacle for each thing under way.
 
 - **At work**: its antenna blinks, its grille lights a bar for each thing under way (up to four), and its screen and props show what kind: typing, a scanning beam, a prompt with level bars, a wall of bricks for a build, a rocket for a deploy, an hourglass for a timer. Tiny radios join in for a Claude Code session's subagents.
 - **When something happens**: it waves with a "?" when something needs you, celebrates when work finishes, smokes when it fails, and holds up a message, an alarm clock or a bolt when one arrives. Fresh snow gets a beanie.

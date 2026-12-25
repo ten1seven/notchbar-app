@@ -63,10 +63,11 @@ extension Ohm {
     // MARK: Static
 
     private static let fur: UInt32 = 0xF2A154, stripe: UInt32 = 0xCB6B2C, paleFur: UInt32 = 0xFFCB8E, iris: UInt32 = 0x9BE07A
+    private static let silver: UInt32 = 0xC3C9D6, paleSilver: UInt32 = 0xE9ECF2, darkSilver: UInt32 = 0x8E95A8, logo: UInt32 = 0x4A5168
 
     private enum Ears { case up, flat }
 
-    /// Static: an orange tabby. It works at a little slate, walks on four legs and curls up to sleep.
+    /// Static: an orange tabby. He works on a laptop, walks on four legs and curls up to sleep.
     static func cat(_ pose: OhmPose, frame: Int) -> Sprite {
         let blink = frame % 34 == 0
         let poked = pose.sincePoke < 0.7
@@ -83,20 +84,26 @@ extension Ohm {
             head(&art, poked ? .joy : sip || blink ? .shut : .open, dy: -hop, look: sip ? 0 : glance)
             if pose.coffee { mug(&art, dy: -hop, frame: frame, sip: sip) }
         case .working, .helpers:
-            // Tapping at the slate, a paw at a time: quicker with more going on.
+            // Typing, an arm at a time: quicker with more going on. The lid hides the screen, so what he's
+            // doing shows in how he does it.
             let beat = pose.sessions >= 3 ? 2 : pose.sessions == 2 ? 3 : 4
-            let tap = (frame / beat) % 2
+            let tap = (frame / beat) % 2, reading = pose.tool == .read && !poked
+            let scan = reading ? [-1, 0, 1, 1, 0, -1][(frame / 4) % 6] : 0
             sitting(&art, dy: -hop, tail: swish)
-            head(&art, poked ? .joy : blink ? .shut : .working, dy: -hop)
+            head(&art, poked ? .joy : blink ? .shut : .working, dy: -hop, look: scan)
+            if reading { glasses(&art, dy: -hop) }
             if pose.music { headphones(&art, dy: -hop) }
-            slate(&art, dy: -hop, lights: max(pose.sessions, 1))
-            readout(&art, tool: pose.tool, dy: 6 - hop, frame: frame)
-            paws(&art, dy: -hop, left: tap, right: 1 - tap)
+            elbows(&art, dy: -hop, left: reading ? 0 : tap, right: reading ? 0 : 1 - tap)
+            laptop(&art, dy: -hop, lights: max(pose.sessions, 1))
+            apple(&art, dy: -hop, filled: pose.tool == .run ? (frame % 24) * 11 / 24 : 0)
             if pose.mood == .helpers { return kittens(art, count: pose.helpers, frame: frame) }
-            if pose.tool == .deploy { rocket(&art, frame: frame) }
-            if pose.tool == .timer { hourglass(&art, frame: frame) }
-            // Set down beside it: both paws are busy.
-            if pose.coffee, pose.tool != .deploy, pose.tool != .timer { cup(&art, dy: 9, frame: frame, held: false) }
+            switch pose.tool {
+            case .deploy: rocket(&art, frame: frame)
+            case .timer: hourglass(&art, frame: frame)
+            case .build: wall(&art, frame: frame)
+            // Set down beside him: both paws are busy.
+            case .write, .read, .run: if pose.coffee { cup(&art, dy: 9, frame: frame, held: false) }
+            }
         case .asking:
             let wave = (frame / 4) % 2
             sitting(&art, dy: -hop, tail: swish, right: 13 + wave * 2)
@@ -140,10 +147,10 @@ extension Ohm {
             headphones(&art, dy: -hop)
             notes(&art, frame: frame / 2)
         case .spent:
-            // Slumped behind a slate with a flat battery.
+            // Slumped behind the laptop, its battery flat.
             sitting(&art, dy: -hop, tail: 0)
             head(&art, .shut, dy: 1 - hop, ears: .flat)
-            slate(&art, dy: -hop, lights: 0, screen: darkGlass)
+            laptop(&art, dy: -hop, lights: 0)
             battery(&art, dy: 9 - hop, frame: frame)
         case .asleep:
             curled(&art, dy: -hop, breath: (frame / 12) % 2)
@@ -258,16 +265,57 @@ extension Ohm {
         }
     }
 
-    /// Propped in front of it, facing out. Lamps along the bottom count what's being worked on.
-    private static func slate(_ art: inout Sprite, dy: Int, lights: Int, screen: UInt32 = glass) {
-        part(&art) { $0.rect(9, 24 + dy, 22, 12, steel) }
-        art.rect(11, 25 + dy, 18, 9, screen)
-        for lamp in 0..<4 { art.rect(14 + lamp * 3, 34 + dy, 2, 1, lamp < lights ? mint : ink) }
+    /// Open in front of him, its lid to us. Lights along the base count what's being worked on.
+    private static func laptop(_ art: inout Sprite, dy: Int, lights: Int) {
+        part(&art) {
+            $0.rect(11, 23 + dy, 18, 1, paleSilver)
+            $0.rect(10, 24 + dy, 20, 10, silver)
+        }
+        part(&art) {
+            $0.rect(8, 34 + dy, 24, 1, paleSilver)
+            $0.rect(9, 35 + dy, 22, 1, darkSilver)
+        }
+        for index in 0..<min(lights, 4) { art.rect(14 + index * 3, 34 + dy, 2, 1, leaf) }
     }
 
-    /// Over the slate's top edge.
-    private static func paws(_ art: inout Sprite, dy: Int, left: Int, right: Int) {
-        for (x, lift) in [(8, left), (28, right)] { part(&art) { $0.rect(x, 23 - lift + dy, 4, 3, snow) } }
+    /// The Apple logo on the lid. Fills up from the bottom as something runs.
+    private static func apple(_ art: inout Sprite, dy: Int, filled: Int) {
+        let shape = ["....##..",
+                     "....#...",
+                     ".######.",
+                     "#######.",
+                     "#####...",
+                     "#####...",
+                     "########",
+                     ".######.",
+                     "..####.."]
+        for (row, line) in shape.enumerated() {
+            for (column, mark) in line.enumerated() where mark == "#" {
+                art[16 + column, 24 + row + dy] = shape.count - row <= filled ? leaf : logo
+            }
+        }
+    }
+
+    /// Either side of the laptop, going up and down as he types.
+    private static func elbows(_ art: inout Sprite, dy: Int, left: Int, right: Int) {
+        for (x, lift) in [(6, left), (30, right)] { part(&art) { $0.rect(x, 25 - lift + dy, 4, 7, fur) } }
+    }
+
+    private static func glasses(_ art: inout Sprite, dy: Int) {
+        for x in [10, 24] {
+            for y in [12, 17] { art.rect(x, y + dy, 6, 1, ink) }
+            for side in [x, x + 5] { art.rect(side, 12 + dy, 1, 6, ink) }
+        }
+        art.rect(16, 14 + dy, 8, 1, ink)
+    }
+
+    /// Going up beside him, a brick every three frames, each dropping into place.
+    private static func wall(_ art: inout Sprite, frame: Int) {
+        let laid = (frame / 3) % 8, falling = frame % 3
+        for brick in 0...laid {
+            let row = brick / 2, y = 33 - row * 4 - (brick == laid ? (2 - falling) * 2 : 0)
+            part(&art) { $0.rect(37 + (brick % 2) * 6 + row % 2 * 2, y, 5, 3, (brick + row) % 2 == 0 ? red : pink) }
+        }
     }
 
     private static func mug(_ art: inout Sprite, dy: Int, frame: Int, sip: Bool) {
