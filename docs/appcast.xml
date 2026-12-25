@@ -3,6 +3,19 @@
   <channel>
     <title>Notchbar Updates</title>
     <item>
+      <title>Version 0.2.8</title>
+      <pubDate>Fri, 25 Dec 2026 15:01:23 -0700</pubDate>
+      <sparkle:version>20</sparkle:version>
+      <sparkle:shortVersionString>0.2.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Static now works on a laptop. He puts on glasses to read, a brick wall goes up beside him during a build, and the logo on the lid fills up while something runs.</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://github.com/ten1seven/notchbar-app/releases/download/v0.2.8/Notchbar.zip" length="1936809" type="application/octet-stream" sparkle:edSignature="gfyRx97Tjs9p1xcwYnyA/A72CwxMEmFXmZtfUW2RDqmlWN+v/ejy5iPkiXtQJ9Z67Lkc84THZtGMLDZDU9j6Dw=="/>
+    </item>
+    <item>
       <title>Version 0.2.7.1</title>
       <pubDate>Tue, 22 Dec 2026 09:25:26 -0700</pubDate>
       <sparkle:version>19</sparkle:version>
